@@ -1185,21 +1185,21 @@ onUnmounted(() => {
               <div class="absolute inset-x-0 bottom-0 flex justify-center gap-1 pb-1.5 pt-4 bg-gradient-to-t from-black/60 to-transparent
                           opacity-0 group-hover:opacity-100 transition-opacity" @click.stop>
                 <button v-if="item.kind !== 'video'" @click.stop.prevent="copyImage(item.url)" title="复制图片"
-                        class="w-5 h-5 rounded-lg bg-white/25 backdrop-blur-md hover:bg-white/35 text-[#fafafa] grid place-items-center">
+                        class="thumb-action w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
                   <Icon name="copy" class="w-2.5 h-2.5" />
                 </button>
                 <a :href="item.url" :download="(item.url || '').split('/').pop()" @click.stop title="下载"
-                   class="w-5 h-5 rounded-lg bg-white/25 backdrop-blur-md hover:bg-white/35 text-[#fafafa] grid place-items-center">
+                   class="thumb-action w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
                   <Icon name="download" class="w-2.5 h-2.5" />
                 </a>
                 <button v-if="item.kind === 'video' ? (refMode === 'frame' && maxRefs > 0) : (maxRefs > 0)"
                         @click.stop="item.kind === 'video' ? useVideoFrame(item) : useAsRef(item)"
                         :title="item.kind === 'video' ? '把末帧设为首帧' : '作为参考图'"
-                        class="w-5 h-5 rounded-lg bg-white/25 backdrop-blur-md hover:bg-white/35 text-[#fafafa] grid place-items-center">
+                        class="thumb-action w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
                   <Icon name="plus" class="w-2.5 h-2.5" />
                 </button>
                 <button @click.stop.prevent="deleteItem(item)" title="删除"
-                        class="w-5 h-5 rounded-lg bg-white/25 backdrop-blur-md hover:bg-rose-600/80 text-[#fafafa] grid place-items-center">
+                        class="thumb-action thumb-action-danger w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
                   <Icon name="trash" class="w-2.5 h-2.5" />
                 </button>
               </div>
@@ -1487,6 +1487,28 @@ onUnmounted(() => {
   background:
     radial-gradient(circle at center, rgb(124 58 237 / 0.055), transparent 62%),
     rgb(255 255 255 / 0.52);
+}
+.thumb-action {
+  color: #fff;
+  cursor: pointer;
+  background: rgb(0 0 0 / 0.42);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.thumb-action:hover {
+  transform: scale(1.12);
+  background: rgb(124 58 237 / 0.94);
+  box-shadow:
+    inset 0 0 0 1px rgb(221 214 254 / 0.72),
+    0 5px 16px rgb(124 58 237 / 0.38);
+}
+.thumb-action:active { transform: scale(0.95); }
+.thumb-action:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 1px; }
+.thumb-action-danger:hover {
+  background: rgb(225 29 72 / 0.94);
+  box-shadow:
+    inset 0 0 0 1px rgb(254 205 211 / 0.72),
+    0 5px 16px rgb(225 29 72 / 0.36);
 }
 
 .empty-stage {

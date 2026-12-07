@@ -80,15 +80,15 @@ async function copyImage() {
       <!-- actions: copy (images only) + download -->
       <div class="absolute top-4 right-4 flex gap-2">
         <button v-if="kind !== 'video'" @click.stop="copyImage" title="复制图片"
-                class="w-9 h-9 rounded-lg bg-black/60 ring-1 ring-white/15 hover:bg-black/80 text-white grid place-items-center">
+                class="w-9 h-9 rounded-lg bg-black/60 ring-1 ring-white/15 text-white grid place-items-center transition-all duration-150 hover:bg-violet-500/90 hover:ring-violet-200/70 hover:scale-110 active:scale-95">
           <Icon name="copy" class="w-4 h-4" />
         </button>
         <a :href="src" :download="downloadName || src.split('/').pop()" @click.stop title="下载"
-           class="w-9 h-9 rounded-lg bg-black/60 ring-1 ring-white/15 hover:bg-black/80 text-white grid place-items-center">
+           class="w-9 h-9 rounded-lg bg-black/60 ring-1 ring-white/15 text-white grid place-items-center transition-all duration-150 hover:bg-violet-500/90 hover:ring-violet-200/70 hover:scale-110 active:scale-95">
           <Icon name="download" class="w-4 h-4" />
         </a>
         <button @click.stop="emit('close')" title="关闭"
-                class="w-9 h-9 rounded-lg bg-black/60 ring-1 ring-white/15 hover:bg-black/80 text-white grid place-items-center">
+                class="w-9 h-9 rounded-lg bg-black/60 ring-1 ring-white/15 text-white grid place-items-center transition-all duration-150 hover:bg-rose-500/90 hover:ring-rose-200/70 hover:scale-110 active:scale-95">
           <Icon name="close" class="w-4 h-4" />
         </button>
       </div>
