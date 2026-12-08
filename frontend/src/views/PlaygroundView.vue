@@ -10,6 +10,7 @@ import MediaLightbox from '../components/MediaLightbox.vue'
 import { pointsLabel } from '../credits'
 import { sortResolutions } from '../utils/format'
 import { copyText } from '../utils/clipboard'
+import { sellableQualities } from '../videoCaps'
 
 const route = useRoute()
 
@@ -103,12 +104,8 @@ const ratios = computed(() => {
 // attached, otherwise the request is rejected with a validation error.
 const showRatio = computed(() => !(modelId.value === 'firefly-image-5' && refImages.value.length > 0))
 const resolutions = computed(() => {
-  const fromModel = model.value?.resolutions || []
-  if (fromModel.length) return sortResolutions(fromModel)
-  // Legacy record with no declared tiers: fall back to the priced tiers so we
-  // never offer (or default to) a resolution the server has no price for.
-  const priced = Object.keys(model.value?.prices || {})
-  if (priced.length) return sortResolutions(priced)
+  const sellable = sellableQualities(model.value)
+  if (sellable.length) return sortResolutions(sellable)
   return mode.value === 'video' ? ['720p'] : ['1K']
 })
 const durations = computed(() => {

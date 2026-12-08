@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { api } from '../api'
+import { api, jsonBody } from '../api'
 import Icon from '../components/Icon.vue'
 import SelectMenu from '../components/SelectMenu.vue'
 import ModelFormModal from '../components/ModelFormModal.vue'
@@ -16,11 +16,11 @@ const testing = ref(null) // model being tested, or null
 
 const kindFilter = ref('')      // '' | 'image' | 'video'
 const saleFilter = ref('')      // '' | 'sellable' | 'unsellable'
-const KIND_OPTS = [{ value: '', label: '全部类型' }, { value: 'image', label: '图像' }, { value: 'video', label: '视频' }]
+const KIND_OPTS = [{ value: '', label: '全部类型' }, { value: 'image', label: '图像' }, { value: 'video', label: '视频' }, { value: 'text', label: '文本' }]
 const SALE_OPTS = [{ value: '', label: '全部状态' }, { value: 'sellable', label: '已上架' }, { value: 'unsellable', label: '未上架' }]
 const search = ref('')
 
-const TYPE_LABEL = { image: '生图', video: '生视频' }
+const TYPE_LABEL = { image: '生图', video: '生视频', text: '文本' }
 const presets = ref({})   // /video-presets: key → 预设（参考资产分类上限的真源）
 
 function caps(m) { return mediaCaps(m, presets.value[m.id]) }
@@ -44,6 +44,22 @@ async function loadModels() {
 
 function openEdit(m) { editing.value = { ...m }; showForm.value = true }
 function onSaved() { showForm.value = false; loadModels() }
+
+const toggling = ref('')
+function pricedTiers(m) {
+  return (m.resolutions || []).filter((r) => Number(m.prices?.[r]) >= 1)
+}
+async function toggleListed(m) {
+  if (m.listing_block || toggling.value) return
+  toggling.value = m.id
+  const r = await api(`/managed-models/${encodeURIComponent(m.id)}`, jsonBody('PATCH', { enabled: !m.enabled }))
+  toggling.value = ''
+  if (!r.ok) {
+    alert(r.data?.detail || '上下架失败')
+    return
+  }
+  await loadModels()
+}
 
 async function remove(m) {
   if (!confirm(`模型「${m.id}」已没有渠道绑定，确认删除？历史计数与定价会保留，重新导入即可恢复。`)) return
@@ -124,7 +140,7 @@ onMounted(loadModels)
           <col />                  <!-- pricing -->
           <col />                  <!-- config -->
           <col class="w-24" />     <!-- success count -->
-          <col class="w-20" />     <!-- sellable badge -->
+          <col class="w-28" />     <!-- listing switch -->
           <col class="w-32" />     <!-- actions -->
         </colgroup>
         <thead>
@@ -146,13 +162,13 @@ onMounted(loadModels)
               <div class="font-mono text-[12.5px] text-white/90 truncate" :title="m.id">{{ m.alias || m.name || m.id }}</div>
               <div class="mt-1 text-[10.5px] text-white/45 truncate" :title="(m.channels || []).join('、')">
                 {{ (m.channels || []).length ? m.channels.join('、') : (m.provider === 'channel' ? '渠道导入' : (m.provider || '—')) }} · 权重 {{ m.weight || 0 }}
-                <span v-if="!(m.channels || []).length" class="no-channel">无渠道</span>
+                <span v-if="!m.has_enabled_channel" class="no-channel">无启用渠道</span>
               </div>
             </td>
 
             <!-- Type tag -->
             <td class="px-3 py-3.5 align-middle">
-              <span class="kind-tag" :class="m.type === 'video' ? 'kind-video' : 'kind-image'">
+              <span class="kind-tag" :class="m.type === 'video' ? 'kind-video' : (m.type === 'text' ? 'kind-text' : 'kind-image')">
                 {{ TYPE_LABEL[m.type] || m.type }}
               </span>
             </td>
@@ -160,10 +176,10 @@ onMounted(loadModels)
             <!-- Pricing — compact chips: 档位 + 普通价 + 代理价（视频档位价=每秒价） -->
             <td class="px-3 py-3.5 align-middle">
               <div class="flex flex-wrap gap-1.5">
-                <span v-for="r in (m.resolutions || [])" :key="r" class="p-chip">
+                <span v-for="r in pricedTiers(m)" :key="r" class="p-chip">
                   <b>{{ r }}</b><em>{{ points(m.prices?.[r]) }}</em><em class="ag">{{ points(m.prices_agent?.[r] ?? m.prices?.[r]) }}</em>
                 </span>
-                <span v-if="!(m.resolutions || []).length" class="text-white/30 text-xs">—</span>
+                <span v-if="!pricedTiers(m).length" class="text-white/30 text-xs">—</span>
               </div>
             </td>
 
@@ -193,15 +209,17 @@ onMounted(loadModels)
               {{ (m.generation_count || 0).toLocaleString('en-US') }}
             </td>
 
-            <!-- 配价即上架（无开关）：全档位有价 + 绑定了启用渠道才显示「已上架」 -->
+            <!-- 手动上下架：至少一个普通价档位 ≥1 才可打开；无启用渠道不阻塞上架，只阻塞调度 -->
             <td class="px-3 py-3.5 align-middle">
-              <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1"
-                    :class="m.sellable
-                      ? 'bg-emerald-500/10 text-emerald-600 ring-emerald-500/25'
-                      : 'bg-white/[0.05] text-white/40 ring-white/10'"
-                    :title="m.sellable ? '全部档位有价且有启用渠道,对前台可见' : '配齐全部档位价格并绑定启用渠道后自动上架'">
-                {{ m.sellable ? '已上架' : '未上架' }}
-              </span>
+              <div class="flex items-center gap-2">
+                <button type="button" class="listing-switch" :class="{ on: m.listed, blocked: !!m.listing_block }"
+                        :disabled="!!m.listing_block || toggling === m.id"
+                        :title="m.listing_block ? '至少一个档位的普通价 ≥1 才能上架' : (m.listed ? '点击下架，前台与 /v1 立即隐藏' : '点击上架')"
+                        @click="toggleListed(m)">
+                  <span></span>
+                </button>
+                <span v-if="m.listing_block" class="block-tip">未定价</span>
+              </div>
             </td>
 
             <!-- Actions — small soft buttons, danger variant for delete -->
@@ -267,6 +285,24 @@ onMounted(loadModels)
   font-size: 10px; font-weight: 700; color: #b45309;
   background: rgb(245 158 11 / 0.12); box-shadow: inset 0 0 0 1px rgb(245 158 11 / 0.3);
 }
+
+/* --- manual listing switch --- */
+.listing-switch {
+  width: 2.55rem; height: 1.45rem; border-radius: 999px; padding: 0.16rem;
+  background: rgb(24 24 27 / 0.16); box-shadow: inset 0 0 0 1px rgb(24 24 27 / 0.12);
+  transition: background 0.18s, box-shadow 0.18s, opacity 0.18s;
+}
+.listing-switch span {
+  display: block; width: 1.08rem; height: 1.08rem; border-radius: 999px;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.18s;
+}
+.listing-switch.on { background: #10b981; box-shadow: inset 0 0 0 1px rgb(16 185 129 / 0.3); }
+.listing-switch.on span { transform: translateX(1.08rem); }
+.listing-switch.blocked { opacity: 0.45; cursor: not-allowed; }
+.listing-switch:not(.blocked):hover { box-shadow: inset 0 0 0 1px rgb(24 24 27 / 0.24); }
+.block-tip { font-size: 10px; font-weight: 700; color: #b45309; white-space: nowrap; }
+.kind-text { background: rgb(139 92 246 / 0.13); color: rgb(109 40 217); }
 
 /* --- compact square icon button for the actions column --- */
 .act {

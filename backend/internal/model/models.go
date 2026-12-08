@@ -127,6 +127,7 @@ type ModelConfig struct {
 	Name           string            `gorm:"size:255;not null"`
 	Alias          string            `gorm:"column:alias;size:255;not null;default:''"`
 	Provider       string            `gorm:"size:100;index;not null"`
+	Enabled        bool              `gorm:"not null;default:true;index"`
 	FreeAllowed    bool              `gorm:"not null;default:false"` // 普号(free)能否调度此模型，默认不可用
 	Ratios         datatypes.JSON    `gorm:"type:jsonb"`
 	Prices         datatypes.JSONMap `gorm:"type:jsonb"`
@@ -218,8 +219,18 @@ type ChannelModel struct {
 	ChannelID     string `gorm:"primaryKey;size:40"`
 	ModelID       string `gorm:"primaryKey;size:255;index"`
 	UpstreamModel string `gorm:"size:255;not null"`
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// Per-channel reference capability snapshot captured when the model is
+	// imported/synced. The local model row is a merged capability union across
+	// channels; dispatch must use these binding-level values so a request only
+	// goes to a channel that can accept every reference in it. NULL means the
+	// binding predates capability snapshots and is treated as unknown.
+	RefImageMax    *int `gorm:"column:ref_image_max"`
+	RefVideoMax    *int `gorm:"column:ref_video_max"`
+	RefVideoSecMax *int `gorm:"column:ref_video_sec_max"`
+	RefAudioMax    *int `gorm:"column:ref_audio_max"`
+	RefAudioSecMax *int `gorm:"column:ref_audio_sec_max"`
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type SiteSetting struct {

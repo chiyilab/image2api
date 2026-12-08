@@ -368,7 +368,7 @@ func (s *AdminWriteService) CreateModel(ctx context.Context, body map[string]any
 		return nil, errors.New("id required")
 	}
 	if modelType == "" {
-		return nil, errors.New("type must be image or video")
+		return nil, errors.New("type must be image, video or text")
 	}
 	if provider == "" {
 		provider = "channel"
@@ -378,10 +378,17 @@ func (s *AdminWriteService) CreateModel(ctx context.Context, body map[string]any
 	}
 
 	prices := jsonMap(body["prices"])
+	if err := validateTierPrices(prices, "普通价"); err != nil {
+		return nil, err
+	}
+	if err := validateTierPrices(jsonMap(body["prices_agent"]), "代理价"); err != nil {
+		return nil, err
+	}
 	// image: tiers derive from the price keys (form omits resolutions);
 	// video: resolutions come straight from the form (720p/1080p…). Python parity.
 	resolutions := jsonArray(body["resolutions"])
-	if modelType != "video" {
+	if modelType != "video" && len(repo.JSONStrings(resolutions)) == 0 {
+		// Legacy/manual image models declare capabilities through their priced keys.
 		resolutions = resolutionsFromPrices(prices)
 	}
 
@@ -391,6 +398,7 @@ func (s *AdminWriteService) CreateModel(ctx context.Context, body map[string]any
 		Name:                defaultString(strings.TrimSpace(stringValue(body["name"])), modelID),
 		Alias:               alias,
 		Provider:            provider,
+		Enabled:             true,
 		Ratios:              jsonArray(body["ratios"]),
 		Prices:              prices,
 		Resolutions:         resolutions,
@@ -421,7 +429,7 @@ func (s *AdminWriteService) UpdateModel(ctx context.Context, modelID string, bod
 	if _, ok := body["type"]; ok {
 		modelType := normalizedModelType(stringValue(body["type"]))
 		if modelType == "" {
-			return nil, errors.New("type must be image or video")
+			return nil, errors.New("type must be image, video or text")
 		}
 		patch["type"] = modelType
 	}
@@ -446,10 +454,12 @@ func (s *AdminWriteService) UpdateModel(ctx context.Context, modelID string, bod
 	}
 	if _, ok := body["prices"]; ok {
 		prices := jsonMap(body["prices"])
+		if err := validateTierPrices(prices, "普通价"); err != nil {
+			return nil, err
+		}
 		patch["prices"] = prices
-		// Python parity (models_store.update): recompute resolutions from the new
-		// price keys. An explicit `resolutions` field below (video) overrides this.
-		patch["resolutions"] = resolutionsFromPrices(prices)
+		// Capabilities are independent from pricing: unpriced tiers stay declared on
+		// the model and merely disappear from public quality choices.
 	}
 	if _, ok := body["resolutions"]; ok {
 		patch["resolutions"] = jsonArray(body["resolutions"])
@@ -461,7 +471,14 @@ func (s *AdminWriteService) UpdateModel(ctx context.Context, modelID string, bod
 		patch["duration_prices"] = jsonMap(body["duration_prices"])
 	}
 	if _, ok := body["prices_agent"]; ok {
-		patch["prices_agent"] = jsonMap(body["prices_agent"])
+		pricesAgent := jsonMap(body["prices_agent"])
+		if err := validateTierPrices(pricesAgent, "代理价"); err != nil {
+			return nil, err
+		}
+		patch["prices_agent"] = pricesAgent
+	}
+	if _, ok := body["enabled"]; ok {
+		patch["enabled"] = boolValueWithDefault(body["enabled"], true)
 	}
 	if _, ok := body["duration_prices_agent"]; ok {
 		patch["duration_prices_agent"] = jsonMap(body["duration_prices_agent"])
@@ -602,7 +619,7 @@ func normalizedShowcaseKind(kind string) string {
 
 func normalizedModelType(v string) string {
 	switch strings.TrimSpace(v) {
-	case "image", "video":
+	case "image", "video", "text":
 		return strings.TrimSpace(v)
 	default:
 		return ""
@@ -663,6 +680,19 @@ func boolValueWithDefault(v any, fallback bool) bool {
 		}
 	}
 	return fallback
+}
+
+// validateTierPrices enforces the vivid pricing contract: a tier present in a
+// price map must cost at least 1 credit. Blank/zero tiers are omitted by the
+// admin form instead of being stored as unsupported zero-price entries.
+func validateTierPrices(prices datatypes.JSONMap, label string) error {
+	for quality := range prices {
+		price, ok := jsonMapFloat(map[string]any(prices), quality)
+		if !ok || price < 1 {
+			return fmt.Errorf("%s %s 需至少为 1，留空表示不支持该档位", label, quality)
+		}
+	}
+	return nil
 }
 
 // resolutionsFromPrices mirrors Python models_store._resolutions_from_prices:

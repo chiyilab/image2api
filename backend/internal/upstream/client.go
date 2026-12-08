@@ -215,7 +215,7 @@ func (c *Client) streamOnce(ctx context.Context, baseURL, apiKey string, p *GenP
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
 	if waitSeconds <= 0 {
-		waitSeconds = 300
+		waitSeconds = 7200
 	}
 	req.Header.Set("X-Wait-Seconds", fmt.Sprintf("%d", waitSeconds))
 	resp, err := c.http().Do(req)

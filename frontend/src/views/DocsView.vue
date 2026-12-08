@@ -6,7 +6,7 @@ import { auth } from '../auth'
 import { api } from '../api'
 import Icon from '../components/Icon.vue'
 import { points } from '../credits'
-import { mediaCaps, presetMap } from '../videoCaps'
+import { mediaCaps, presetMap, sellableQualities } from '../videoCaps'
 
 const base = computed(() => location.origin)            // /v1 is same-origin (dev: Vite proxy)
 const keyHint = computed(() => auth.user?.api_keys?.[0]?.key_preview || 'vk_xxxx')
@@ -32,13 +32,13 @@ function pubName(m) {
 }
 const sampleImage = computed(() => pubName(imageModels.value[0]) || 'image-model')
 const sampleVideo = computed(() => pubName(videoModels.value[0]) || 'video-model')
-const sampleQuality = computed(() => (imageModels.value[0]?.resolutions || [])[0] || '1K')
-const sampleVQuality = computed(() => (videoModels.value[0]?.resolutions || [])[0] || '720p')
+const sampleQuality = computed(() => sellableQualities(imageModels.value[0])[0] || '1K')
+const sampleVQuality = computed(() => sellableQualities(videoModels.value[0])[0] || '720p')
 const sampleSeconds = computed(() => String(videoModels.value[0]?.durations?.[0] || '8s').replace(/s$/, ''))
 
 function modeEmpty(m) {
-  if (m.type === 'image') return !(m.resolutions || []).length && !m.image_to_image && !(m.ratios || []).length
-  return !(m.resolutions || []).length && !(m.durations || []).length && !m.max_reference_images && !caps(m) && !(m.ratios || []).length
+  if (m.type === 'image') return !tiers(m).length && !m.image_to_image && !(m.ratios || []).length
+  return !tiers(m).length && !(m.durations || []).length && !m.max_reference_images && !caps(m) && !(m.ratios || []).length
 }
 
 // ---- 定价(同模型管理的分档展示):代理账号看代理价,某档没设代理价时回退普通价;
@@ -53,9 +53,10 @@ function tierPrice(normal, agent, key) {
   }
   return Number(n)
 }
+function tiers(m) { return sellableQualities(m) }
 function resPrice(m, r) { return tierPrice(m.prices, m.prices_agent, r) }
 function priceEmpty(m) {
-  return !(m.resolutions || []).some((r) => resPrice(m, r) != null)
+  return !tiers(m).some((r) => resPrice(m, r) != null)
 }
 // 视频时长展示:固定/离散档列出来;区间档(duration_min/max)显示 min–max s。
 function durText(m) {
@@ -69,10 +70,10 @@ function durText(m) {
 const generateParams = [
   ['model', 'string', '必填', '模型名(别名优先),见上表 /v1/models 的 id'],
   ['prompt', 'string', '必填', '文本描述'],
-  ['quality', 'string', '必填', '清晰度档位,取该模型 qualities 之一(图像如 1K/2K/4K,视频如 720p/1080p),不做默认填充'],
+  ['quality', 'string', '条件必填', '图像/视频必填,取 /v1/models 暴露的已定价档位之一(前后空格会忽略,大小写敏感);文本模型省略,由唯一内部档位计费'],
   ['ratio', 'string', '必填', '宽高比;图像支持 1:1、3:2、2:3、3:4、4:3、16:9、9:16、21:9,视频仅 16:9(横屏)或 9:16(竖屏)'],
-  ['duration', 'int64', '条件必填', '视频必填(秒),必须命中该模型时长规格(range 区间或 options 档);图片忽略'],
-  ['refs', 'array<string>', '可选', '参考素材 key 数组:先 POST /v1/uploads 拿预签名直传,PUT 上传后把返回的 key 放这里。30 分钟内有效,张数上限见模型表'],
+  ['duration', 'int64', '条件必填', '视频必填(秒),必须命中该模型时长规格(range 区间或 options 档);图像/文本忽略'],
+  ['refs', 'array<string>', '可选', '参考素材 key 数组:先 POST /v1/uploads 拿预签名直传,PUT 上传后把返回的 key 放这里。30 分钟内有效,数量与总时长上限见模型表;文本模型不支持'],
   ['jobId', 'string', '可选', '重连模式:流意外断开后只带 jobId 原样重发,不创建新任务、不重复扣费;已完成直接回终态帧'],
 ]
 
@@ -105,7 +106,7 @@ const examples = computed(() => [
 
 r = requests.post("${base.value}/v1/generate", stream=True, timeout=600,
     headers={"Authorization": "Bearer ${keyHint.value}"},
-    json={"model": "${sampleImage.value}", "prompt": "a cute cat", "quality": "${sampleQuality.value}"})
+    json={"model": "${sampleImage.value}", "prompt": "a cute cat", "quality": "${sampleQuality.value}", "ratio": "1:1"})
 
 job_id, final = None, None
 for line in r.iter_lines():
@@ -137,7 +138,7 @@ curl -X PUT -H "Content-Type: image/png" --data-binary @input.png "<url>"
 curl -N ${base.value}/v1/generate \\
   -H "Authorization: Bearer ${keyHint.value}" \\
   -H "Content-Type: application/json" \\
-  -d '{"model":"${sampleImage.value}","prompt":"改成赛博朋克风格","refs":["<key>"]}'`,
+  -d '{"model":"${sampleImage.value}","prompt":"改成赛博朋克风格","quality":"${sampleQuality.value}","ratio":"1:1","refs":["<key>"]}'`,
   },
   {
     title: '视频 · curl',
@@ -153,6 +154,15 @@ curl -N ${base.value}/v1/generate \\
     "duration": ${sampleSeconds.value}
   }'
 # 与图像同一端点:quality 传分辨率档,duration 传秒数`,
+  },
+  {
+    title: '文本 · curl',
+    code:
+`curl -N ${base.value}/v1/generate \
+  -H "Authorization: Bearer ${keyHint.value}" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"text-model","prompt":"用三句话介绍蒲公英"}'
+# 文本模型不传 quality/ratio/duration;succeeded 帧的 result 直接是文本`,
   },
   {
     title: '列出模型 · curl',
@@ -186,7 +196,7 @@ async function copy(text) {
     <header>
       <span class="sticker">✦ 开发者</span>
       <h1 class="mt-3 text-4xl md:text-5xl font-bold tracking-tight">接口文档</h1>
-      <p class="text-white/45 mt-2">Vivid 协议 — 创建任务后连接保持到任务完成(NDJSON 流),一次性返回终态结果,无需轮询。图像 / 视频 / 参考素材全支持。</p>
+      <p class="text-white/45 mt-2">Vivid 协议 — 创建任务后连接保持到任务完成(NDJSON 流),一次性返回终态结果,无需轮询。图像 / 视频 / 文本 / 参考素材全支持。</p>
     </header>
 
     <!-- quickstart -->
@@ -234,10 +244,10 @@ async function copy(text) {
           <tbody>
             <tr v-for="m in models" :key="m.id" class="border-b border-white/[0.04] last:border-0">
               <td class="px-4 py-3 font-mono text-white/90 whitespace-nowrap">{{ pubName(m) }}</td>
-              <td class="px-4 py-3 text-white/60 whitespace-nowrap">{{ m.type === 'video' ? '视频' : '图像' }}</td>
+              <td class="px-4 py-3 text-white/60 whitespace-nowrap">{{ m.type === 'video' ? '视频' : (m.type === 'text' ? '文本' : '图像') }}</td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap items-center gap-1 text-[11px]">
-                  <template v-for="r in (m.resolutions || [])" :key="'pr'+r">
+                  <template v-for="r in tiers(m)" :key="'pr'+r">
                     <span v-if="resPrice(m, r) != null" class="cap cap-price">{{ r }}<b class="ml-1 font-semibold tabular-nums">{{ points(resPrice(m, r)) }}{{ m.type === 'video' ? '/s' : '' }}</b></span>
                   </template>
                   <span v-if="priceEmpty(m)" class="text-white/30">—</span>
@@ -245,7 +255,7 @@ async function copy(text) {
               </td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap items-center gap-1 text-[11px]">
-                  <template v-for="r in (m.resolutions || [])" :key="r">
+                  <template v-for="r in tiers(m)" :key="r">
                     <span class="cap cap-k">{{ r }}</span>
                   </template>
                   <template v-if="m.type === 'video'">
@@ -315,7 +325,7 @@ async function copy(text) {
           用法:POST 拿 <code class="text-white/70">url</code> → PUT 直传 → 返回的 <code class="text-white/70">key</code> 放进
           <code class="text-white/70">/v1/generate</code> 的 <code class="text-white/70">refs</code>。
           预签名 URL 仅用于 PUT(不可 GET 读回),30 分钟内有效。
-          支持:图 png/jpeg/webp,视频 mp4/webm/mov,音频 mp3/wav/m4a/ogg。
+          支持:图 png/jpeg/webp,视频 mp4/webm/mov,音频 wav/m4a(mp4 容器);mp3/ogg 会以 4001 拒绝。
         </p>
       </div>
     </section>
@@ -343,6 +353,7 @@ async function copy(text) {
           <code class="text-white/85 font-mono">{{ '{"jobId":"…","status":"running"}' }}</code>;
           等待期间每 25 秒一个空行心跳(请忽略);末行为终态
           <code class="text-white/85 font-mono">succeeded</code> / <code class="text-white/85 font-mono">failed</code> —— 读最后一行 JSON 即结果。</p>
+        <p><strong class="text-white/90">等待时长</strong>:默认最多等待 7200 秒;可用请求头 <code class="text-white/85 font-mono">X-Wait-Seconds: 1..7200</code> 缩短等待。超时只返回最新运行快照并关流,任务继续执行,不取消、不退款。</p>
         <p><strong class="text-white/90">断流重连</strong>:流意外断开时,只带 <code class="text-white/85 font-mono">jobId</code> 重发同一请求即可重连续等 —— 不会重复创建任务、不重复扣费;已完成直接回终态帧。</p>
         <p><strong class="text-white/90">产物 URL</strong>:<code class="text-white/85 font-mono">result</code> 是只读预签名 URL(30 分钟),过期即焚,请及时下载转存。任务类型即文件类型。</p>
         <p><strong class="text-white/90">计费(预扣)</strong>:生成<strong class="text-white/90">前</strong>按上表价格从你的 Key 账号预扣积分;终态 <code class="text-white/85 font-mono">failed</code> 时 <code class="text-white/85 font-mono">refunded:true</code>,预扣积分自动退回 —— 失败不扣费。</p>
@@ -352,6 +363,7 @@ async function copy(text) {
           <div class="flex items-center gap-2"><span class="badge-err">4002</span> 积分不足,请先充值</div>
           <div class="flex items-center gap-2"><span class="badge-err">4011</span> API Key 无效或未授权</div>
           <div class="flex items-center gap-2"><span class="badge-err">4293</span> 并发任务数已达上限 / 上游繁忙,请重试</div>
+          <div class="flex items-center gap-2"><span class="badge-err">4296</span> 没有渠道支持此次请求的全部参考素材，请调整素材后重试</div>
           <div class="flex items-center gap-2"><span class="badge-err">5001</span> 服务异常,请稍后重试</div>
         </div>
       </div>

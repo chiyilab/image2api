@@ -74,7 +74,7 @@ function toggleDur(d) {
 const addOptions = computed(() =>
   catalog.value
     .filter((e) => !e.added)
-    .map((e) => ({ value: e.id, label: `${e.id}　·　${e.type === 'video' ? '视频' : '图像'}` }))
+    .map((e) => ({ value: e.id, label: `${e.id}　·　${e.type === 'video' ? '视频' : (e.type === 'text' ? '文本' : '图像')}` }))
 )
 
 function resetPrices(e) {
@@ -113,14 +113,14 @@ async function save() {
   if (!e) { error.value = '请选择模型'; return }
   error.value = ''
 
-  // Collect valid (>=0) numeric prices from a {key: value} ref into a plain map.
+  // Collect sellable (>=1) numeric prices; blank or below-1 means the tier is not offered.
   const collect = (src, keys) => {
     const out = {}
     for (const k of keys) {
       const raw = String(src[k] ?? '').trim()
       if (raw === '') continue
       const n = Number(raw)
-      if (!isNaN(n) && n >= 0) out[k] = n
+      if (!isNaN(n) && n >= 1) out[k] = n
     }
     return out
   }
@@ -129,7 +129,6 @@ async function save() {
   if (e.type === 'video') {
     const prices = collect(imagePrices.value, resolutions.value)
     const prices_agent = collect(imagePricesAgent.value, resolutions.value)
-    if (!Object.keys(prices).length) { error.value = '至少填写一个每秒价格'; return }
     payload = {
       type: 'video',
       provider: e.provider,
@@ -156,11 +155,13 @@ async function save() {
   } else {
     const prices = collect(imagePrices.value, resolutions.value)
     const prices_agent = collect(imagePricesAgent.value, resolutions.value)
-    if (!Object.keys(prices).length) { error.value = '至少填写一个画质价格'; return }
     payload = {
-      type: 'image',
+      type: e.type,
       provider: e.provider,
       ratios: e.ratios || [],
+      // Capability tiers stay intact when some tiers are unpriced. Only legacy
+      // custom models still derive their capability list from priced keys.
+      resolutions: isCustom.value ? sortResolutions(Object.keys(prices)) : (e.resolutions || []),
       prices,
       prices_agent,
       image_to_image: !!e.image_to_image,
@@ -221,10 +222,10 @@ async function save() {
               <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1"
                     :class="isVideo ? 'bg-rose-500/10 text-rose-600 ring-rose-500/25'
                                     : 'bg-sky-500/10 text-sky-600 ring-sky-500/25'">
-                {{ isVideo ? '生视频' : '生图' }}
+                {{ isVideo ? '生视频' : (entry.type === 'text' ? '文本' : '生图') }}
               </span>
               <span class="text-[11px] text-white/45 capitalize">{{ entry.provider }}</span>
-              <span class="ml-auto text-[10px] text-white/30">{{ isCustom ? '档位由价格表决定 · 留空=不支持' : '参数自动加载,不可改' }}</span>
+              <span class="ml-auto text-[10px] text-white/30">{{ isCustom ? '档位由价格表决定 · 留空=不上架' : '参数自动加载,普通价留空=该档不上架' }}</span>
             </div>
 
             <div class="grid grid-cols-[3.5rem_1fr] gap-x-3 gap-y-1.5 text-[11px]">
@@ -279,7 +280,7 @@ async function save() {
           <template v-if="entry">
             <div class="space-y-4">
               <div>
-                <label class="lbl">{{ isVideo ? '每秒价格' : '画质价格' }} <span class="text-white/35">(普通价留空 = 不支持该档;代理价留空 = 跟随普通价)</span></label>
+                <label class="lbl">{{ isVideo ? '每秒价格' : (entry.type === 'text' ? '按次价格' : '画质价格') }} <span class="text-white/35">(普通价留空 = 该档不上架;代理价留空 = 跟随普通价)</span></label>
                 <div class="space-y-2">
                   <div v-if="resolutions.length" class="flex items-center gap-2 text-[10px] text-white/35 pl-14">
                     <span class="flex-1">普通价</span>
@@ -288,15 +289,15 @@ async function save() {
                   <div v-for="r in resolutions" :key="r" class="flex items-center gap-2">
                     <div class="w-12 shrink-0 text-sm text-white/85 font-mono">{{ r }}</div>
                     <div class="relative flex-1">
-                      <input v-model="imagePrices[r]" type="number" min="0" step="1" class="field !pr-10" placeholder="普通价" />
+                      <input v-model="imagePrices[r]" type="number" min="1" step="1" class="field !pr-10" placeholder="普通价" />
                       <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/30 text-[10px]">{{ isVideo ? '积分/s' : '积分' }}</span>
                     </div>
                     <div class="relative flex-1">
-                      <input v-model="imagePricesAgent[r]" type="number" min="0" step="1" class="field !pr-10" placeholder="跟随普通" />
+                      <input v-model="imagePricesAgent[r]" type="number" min="1" step="1" class="field !pr-10" placeholder="跟随普通" />
                       <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-amber-600 text-[10px]">代理</span>
                     </div>
                   </div>
-                  <p v-if="!resolutions.length" class="text-xs text-white/35">该模型未声明分辨率档位</p>
+                  <p v-if="!resolutions.length" class="text-xs text-white/35">该模型未声明档位</p>
                 </div>
               </div>
 

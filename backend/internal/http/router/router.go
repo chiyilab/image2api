@@ -53,7 +53,7 @@ func New(cfg *config.Config, auth *service.AuthService, handlers Handlers) *gin.
 	engine.Use(cors.New(cors.Config{
 		AllowOrigins:     cfg.CORSOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Authorization", "Content-Type", "X-Request-Id"},
+		AllowHeaders:     []string{"Authorization", "Content-Type", "X-Request-Id", "X-Wait-Seconds"},
 		AllowCredentials: true,
 	}))
 

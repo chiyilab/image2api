@@ -3,13 +3,14 @@
 //
 //	POST /v1/generate   创建生成任务（NDJSON 流：首帧 jobId → 终态帧；断流携 jobId 重发续等）
 //	POST /v1/uploads    参考素材预签名直传（返回 key 随 generate 的 refs 提交）
-//	GET  /v1/models     可售模型裸数组（启用 + 有渠道绑定 + 全部档位已配价）
+//	GET  /v1/models     可售模型裸数组（手动上架 + 有启用渠道 + 至少一档普通价）
 //	GET  /v1/balance    {balance}：余额积分
 //
 // 鉴权：Authorization: Bearer vk_...（用户 API Key，哈希落库）。
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -92,6 +93,10 @@ var v1ErrorPatterns = []struct {
 // passes through untouched.
 func v1ErrorText(msg, fallback string) string {
 	msg = strings.TrimSpace(msg)
+	msg = strings.TrimSpace(strings.TrimPrefix(msg, service.ErrUnsupportedParams.Error()+": "))
+	if strings.Contains(msg, "is unpriced or unavailable") {
+		return "This quality tier is unpriced or unavailable"
+	}
 	if msg == "" {
 		return fallback
 	}
@@ -128,6 +133,8 @@ func v1Fail(c *gin.Context, err error) {
 		v1Err(c, http.StatusBadRequest, "4001", "Model not found or disabled")
 	case errors.Is(err, service.ErrNoProviderAccount):
 		v1Err(c, http.StatusBadRequest, "4001", "No available channel for this model, please try again later")
+	case errors.Is(err, service.ErrNoCompatibleChannel):
+		v1Err(c, http.StatusTooManyRequests, "4296", "No channel supports all reference assets in this request. Adjust the references and try again.")
 	case errors.Is(err, service.ErrBannedPrompt):
 		v1Err(c, http.StatusBadRequest, "4001", "Prompt contains banned content")
 	case errors.Is(err, service.ErrUnsupportedParams):
@@ -165,7 +172,7 @@ func (h *V1Handler) Generate(c *gin.Context) {
 		return
 	}
 
-	wait := 300 * time.Second
+	wait := v1MaxWait
 	if h := strings.TrimSpace(c.GetHeader("X-Wait-Seconds")); h != "" {
 		// Compare in seconds to avoid overflowing time.Duration on huge input.
 		if sec, serr := strconv.Atoi(h); serr == nil && sec > 0 && sec <= int(v1MaxWait/time.Second) {
@@ -189,7 +196,7 @@ func (h *V1Handler) Generate(c *gin.Context) {
 		if !authorized() {
 			return false
 		}
-		frame, _ := json.Marshal(v1JobBody(h.v1, v))
+		frame, _ := json.Marshal(v1JobBody(c.Request.Context(), h.v1, v))
 		if _, werr := c.Writer.Write(append(frame, '\n')); werr != nil {
 			return false
 		}
@@ -247,11 +254,11 @@ func (h *V1Handler) Generate(c *gin.Context) {
 
 // v1JobBody assembles one NDJSON frame (running receipt and terminal frame
 // share the shape; succeeded adds result+creditsCharged, failed adds error).
-func v1JobBody(v1 *service.V1Service, ev *model.EventLog) map[string]any {
+func v1JobBody(ctx context.Context, v1 *service.V1Service, ev *model.EventLog) map[string]any {
 	body := map[string]any{"jobId": ev.ID, "status": service.JobStatus(ev)}
 	switch service.JobStatus(ev) {
 	case "succeeded":
-		body["result"] = v1.JobResultURL(ev)
+		body["result"] = v1.JobResult(ctx, ev)
 		body["creditsCharged"] = ev.Cost
 	case "failed":
 		body["error"] = v1ErrorText(ev.Error, "Generation failed; credits refunded")

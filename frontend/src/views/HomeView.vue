@@ -189,6 +189,7 @@ import Logo from '../components/Logo.vue'
 import { api, generatedUrl } from '../api'
 import { site } from '../site'
 import { isAuthed, openLogin } from '../auth'
+import { sellableQualities } from '../videoCaps'
 
 const router = useRouter()
 const prompt = ref('')
@@ -197,7 +198,7 @@ const onlineModels = ref([])
 const hasVideo = computed(() => onlineModels.value.some(model => model.type === 'video'))
 const imageModels = computed(() => onlineModels.value.filter(model => model.type === 'image'))
 const textModels = computed(() => onlineModels.value.filter(model => model.type === 'text'))
-const imageQualities = computed(() => [...new Set(imageModels.value.flatMap(model => model.resolutions || []))])
+const imageQualities = computed(() => [...new Set(imageModels.value.flatMap(model => sellableQualities(model)))])
 const maxRefImages = computed(() => Math.max(0, ...imageModels.value.map(model => Number(model.max_reference_images || 0))))
 
 // 展示位：轮播类型渲染为 Hero 拼贴（最多 4 格，点击带提示词去创作）+ 灵感类型渲染为作品墙

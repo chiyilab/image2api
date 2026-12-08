@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"math/rand"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +39,9 @@ var (
 	ErrProviderAuth      = errors.New("upstream channel credentials rejected")
 	// ErrNoProviderAccount = no enabled channel is bound to the model.
 	ErrNoProviderAccount = errors.New("no upstream channel available, please ask an admin to configure one")
+	// ErrNoCompatibleChannel = enabled channels exist, but none can accept the
+	// reference counts/durations in this one request (vivid 4296).
+	ErrNoCompatibleChannel = errors.New("no enabled channel accepts these references")
 	// ErrProviderQuota — kept for handler compatibility; channel failover no
 	// longer produces it (quota errors just rotate to the next channel).
 	ErrProviderQuota       = errors.New("provider quota exhausted")
@@ -375,9 +380,10 @@ type V1ModelDur struct {
 	Options []int64 `json:"options,omitempty"`
 }
 
-// SellableModels — GET /v1/models. 配价即上架（无启停开关）：绑定到至少一个
-// enabled 渠道 AND 全部档位有价才是可售模型（缺价的档位提交时会扣费拒绝，
-// 直接不下发）。kind 不限——image/video/text 同构透出，下游才能连导。
+// SellableModels — GET /v1/models. 手动 enabled AND 绑定到至少一个 enabled
+// 渠道 AND 至少一个普通价档位有价（价格 ≥1）才是可售模型；未配价的档位保留
+// 在模型能力里，但不下发给消费者。kind 不限——image/video/text 同构透出，
+// 下游才能连导。
 func (s *V1Service) SellableModels(ctx context.Context) ([]V1ModelItem, error) {
 	items, err := s.models.List(ctx)
 	if err != nil {
@@ -388,16 +394,9 @@ func (s *V1Service) SellableModels(ctx context.Context) ([]V1ModelItem, error) {
 		if !s.modelSellable(ctx, &item) {
 			continue
 		}
-		qualities := repo.JSONStrings(item.Resolutions)
-		if len(qualities) == 0 {
-			// Resolution list unset → advertise the priced tiers.
-			for k := range item.Prices {
-				qualities = append(qualities, k)
-			}
-		}
+		qualities := SellableQualities(&item)
 		if item.Type == "text" {
-			// Text models only have an internal per-call placeholder tier; callers
-			// must not send a quality for them (vivid parity).
+			// Text models hide internal pricing tiers on the wire (vivid parity).
 			qualities = []string{}
 		}
 		entry := V1ModelItem{
@@ -421,26 +420,65 @@ func (s *V1Service) SellableModels(ctx context.Context) ([]V1ModelItem, error) {
 	return out, nil
 }
 
-// modelSellable checks binding + pricing so /v1/models only advertises what a
-// generate call can actually fulfil.
+// modelSellable checks manual listing + binding + pricing so /v1/models only
+// advertises what a generate call can actually fulfil.
 func (s *V1Service) modelSellable(ctx context.Context, item *model.ModelConfig) bool {
+	if !item.Enabled {
+		return false
+	}
 	channels, err := s.channels.ChannelsForModel(ctx, item.ID)
 	if err != nil || len(channels) == 0 {
 		return false
 	}
-	return ModelFullyPriced(item)
+	return ModelSellable(item)
 }
 
-// ModelFullyPriced — 上架门槛（无启停开关，配价即上架）：每个清晰度档位在
-// Prices 里有价。视频的档位价即每秒价（实付 = 单价 × 时长秒数，vivid 语义），
-// 不再单独配时长价。
-func ModelFullyPriced(item *model.ModelConfig) bool {
-	for _, res := range repo.JSONStrings(item.Resolutions) {
-		if _, ok := jsonMapFloat(item.Prices, res); !ok {
-			return false
+// SellableQualities returns the quality tiers consumers may see and call:
+// capabilities stay complete on the model, but only tiers whose NORMAL price
+// is at least 1 are sellable. Agent prices are overrides, never the public
+// admission signal (vivid parity). Legacy rows with no quality list fall back
+// to their priced keys so older custom models remain visible.
+func SellableQualities(item *model.ModelConfig) []string {
+	qualities := append([]string(nil), repo.JSONStrings(item.Resolutions)...)
+	if len(qualities) == 0 {
+		for k := range item.Prices {
+			qualities = append(qualities, k)
+		}
+		slices.Sort(qualities)
+	}
+	out := make([]string, 0, len(qualities))
+	for _, quality := range qualities {
+		if price, ok := jsonMapFloat(item.Prices, quality); ok && price >= 1 {
+			out = append(out, quality)
 		}
 	}
-	return len(repo.JSONStrings(item.Resolutions)) > 0 || len(item.Prices) > 0
+	if item.Type == "video" && !validVideoDurationSpec(item) {
+		return nil
+	}
+	if item.Type == "text" && len(out) != 1 {
+		// Text generation has no quality parameter; more than one priced internal
+		// tier would make billing ambiguous, so the model is not callable.
+		return nil
+	}
+	return out
+}
+
+// ModelSellable is the pricing/capability admission rule, independent of
+// manual enabled state and channel availability.
+func ModelSellable(item *model.ModelConfig) bool {
+	return len(SellableQualities(item)) > 0
+}
+
+func validVideoDurationSpec(item *model.ModelConfig) bool {
+	if item.DurationMin >= 1 && item.DurationMax >= item.DurationMin && item.DurationMax <= 3600 {
+		return true
+	}
+	for _, d := range repo.JSONStrings(item.Durations) {
+		if sec := parseDurationSeconds(d); sec >= 1 && sec <= 3600 {
+			return true
+		}
+	}
+	return false
 }
 
 func modelDurationSpec(item *model.ModelConfig) *V1ModelDur {
@@ -487,6 +525,85 @@ type generationParams struct {
 	PinChannelID string
 }
 
+// referenceRequirements is the per-request reference footprint used for
+// channel-capability admission (vivid 4296 semantics).
+type referenceRequirements struct {
+	images       int
+	videos       int
+	audios       int
+	videoSeconds float64
+	audioSeconds float64
+}
+
+func (r referenceRequirements) any() bool {
+	return r.images > 0 || r.videos > 0 || r.audios > 0
+}
+
+func referenceRequirementsFromBlobs(blobs [][]byte) referenceRequirements {
+	var out referenceRequirements
+	for _, blob := range blobs {
+		kind, mime := upstream.RefKindMime(blob)
+		switch kind {
+		case "image":
+			out.images++
+		case "video":
+			out.videos++
+			if sec, ok := util.MediaDurationSeconds(mime, blob); ok {
+				out.videoSeconds += sec
+			}
+		case "audio":
+			out.audios++
+			if sec, ok := util.MediaDurationSeconds(mime, blob); ok {
+				out.audioSeconds += sec
+			}
+		}
+	}
+	return out
+}
+
+func channelFitsReferences(c repo.ChannelWithUpstream, req referenceRequirements) bool {
+	if !req.any() {
+		return true
+	}
+	fitCap := func(count int, capValue *int) bool {
+		return count == 0 || (capValue != nil && *capValue >= count)
+	}
+	fitSeconds := func(total float64, capValue *int) bool {
+		if total <= 0 {
+			return true
+		}
+		return capValue != nil && !refDurationExceedsLocal(total, *capValue)
+	}
+	return fitCap(req.images, c.RefImageMax) &&
+		fitCap(req.videos, c.RefVideoMax) &&
+		fitCap(req.audios, c.RefAudioMax) &&
+		fitSeconds(req.videoSeconds, c.RefVideoSecMax) &&
+		fitSeconds(req.audioSeconds, c.RefAudioSecMax)
+}
+
+func filterChannelsForReferences(channels []repo.ChannelWithUpstream, req referenceRequirements) []repo.ChannelWithUpstream {
+	if !req.any() {
+		return channels
+	}
+	out := make([]repo.ChannelWithUpstream, 0, len(channels))
+	for _, c := range channels {
+		if channelFitsReferences(c, req) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func refDurationExceedsLocal(total float64, limit int) bool {
+	if limit <= 0 {
+		return false
+	}
+	// Same tolerance rule as vivid: exact wall-clock display rounding must not
+	// reject a reference that is mathematically at the cap.
+	eps := math.Pow(2, -52) * math.Max(1, math.Max(math.Abs(total), math.Abs(float64(limit))))
+	return total-float64(limit) > eps
+}
+
 // genResult is what a successful dispatch produces.
 type genResult struct {
 	Data        []byte
@@ -524,6 +641,14 @@ func (s *V1Service) dispatchGenerate(ctx context.Context, eventID string, modelI
 		}
 	}
 	if len(channels) == 0 {
+		return nil, ErrNoProviderAccount
+	}
+	reqs := referenceRequirementsFromBlobs(p.Refs)
+	channels = filterChannelsForReferences(channels, reqs)
+	if len(channels) == 0 {
+		if reqs.any() {
+			return nil, ErrNoCompatibleChannel
+		}
 		return nil, ErrNoProviderAccount
 	}
 	var lastErr error
@@ -580,10 +705,16 @@ func (s *V1Service) generateOnChannel(ctx context.Context, eventID string, ch mo
 		wait = int64(videoGenBudget / time.Second)
 	}
 	var upstreamJob string
-	resultURL, credits, err := s.up.Generate(ctx, base, apiKey, upstream.GenParams{
+	wireQuality := p.Quality
+	if p.Kind == "text" {
+		// Public text calls omit quality; the local quality value is only the
+		// internal per-call billing tier.
+		wireQuality = ""
+	}
+	resultText, credits, err := s.up.Generate(ctx, base, apiKey, upstream.GenParams{
 		Model:    upstreamModel,
 		Prompt:   p.Prompt,
-		Quality:  p.Quality,
+		Quality:  wireQuality,
 		Ratio:    p.Ratio,
 		Duration: p.DurationSecs,
 		Refs:     refKeys,
@@ -600,9 +731,12 @@ func (s *V1Service) generateOnChannel(ctx context.Context, eventID string, ch mo
 	if err != nil {
 		return nil, err
 	}
-	data, ct, err := s.up.Download(ctx, resultURL)
-	if err != nil {
-		return nil, err
+	data, ct := []byte(resultText), "text/plain; charset=utf-8"
+	if p.Kind != "text" {
+		data, ct, err = s.up.Download(ctx, resultText)
+		if err != nil {
+			return nil, err
+		}
 	}
 	s.channels.BumpSuccess(ctx, ch.ID, float64(credits))
 	_ = s.events.SetAccount(ctx, eventID, ch.ID, ch.Name)
@@ -913,18 +1047,33 @@ func (s *V1Service) CreateJob(ctx context.Context, principal *APIPrincipal, in V
 		return nil, err
 	}
 	kind := modelItem.Type
-	if kind != "image" && kind != "video" {
+	if !modelItem.Enabled || (kind != "image" && kind != "video" && kind != "text") {
+		return nil, ErrUnknownModel
+	}
+	if !ModelSellable(modelItem) {
 		return nil, ErrUnknownModel
 	}
 	if strings.TrimSpace(in.Prompt) == "" {
 		return nil, fmt.Errorf("%w: prompt required", ErrUnsupportedParams)
 	}
 	quality := strings.TrimSpace(in.Quality)
-	if quality == "" {
-		return nil, fmt.Errorf("%w: quality required", ErrUnsupportedParams)
-	}
-	if res := repo.JSONStrings(modelItem.Resolutions); len(res) > 0 && !strSliceContains(res, quality) {
-		return nil, fmt.Errorf("%w: quality %q not in %v", ErrUnsupportedParams, quality, res)
+	if kind == "text" {
+		sellable := SellableQualities(modelItem)
+		if quality == "" {
+			if len(sellable) != 1 {
+				return nil, fmt.Errorf("%w: text model pricing is ambiguous", ErrUnsupportedParams)
+			}
+			quality = sellable[0]
+		} else if len(sellable) != 1 || quality != sellable[0] {
+			return nil, fmt.Errorf("%w: quality %q is unavailable", ErrUnsupportedParams, quality)
+		}
+	} else {
+		if quality == "" {
+			return nil, fmt.Errorf("%w: quality required", ErrUnsupportedParams)
+		}
+		if sellable := SellableQualities(modelItem); !strSliceContains(sellable, quality) {
+			return nil, fmt.Errorf("%w: quality %q is unpriced or unavailable", ErrUnsupportedParams, quality)
+		}
 	}
 	// ratio：图像/视频必填，按类型白名单校验（视频仅 16:9 / 9:16）——全局
 	// 固定，不随单个模型配置（vivid 84ee3e4 语义）；文本忽略该参数。
@@ -961,6 +1110,21 @@ func (s *V1Service) CreateJob(ctx context.Context, principal *APIPrincipal, in V
 	if err != nil {
 		s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", err.Error())
 		return nil, err
+	}
+	// Channel admission happens before concurrency acquisition and charging:
+	// enabled-channel existence and per-channel reference capabilities are both
+	// deterministic request properties (vivid no-availability precheck / 4296).
+	candidateChannels, err := s.channels.ChannelsForModel(ctx, modelItem.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(candidateChannels) == 0 {
+		s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", ErrNoProviderAccount.Error())
+		return nil, ErrNoProviderAccount
+	}
+	if len(filterChannelsForReferences(candidateChannels, referenceRequirementsFromBlobs(refBlobs))) == 0 {
+		s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", ErrNoCompatibleChannel.Error())
+		return nil, ErrNoCompatibleChannel
 	}
 	// The job runs async — acquire the per-user slot now and release it when the
 	// job settles, so the slot survives past this HTTP request.
@@ -1011,11 +1175,26 @@ func JobStatus(ev *model.EventLog) string {
 	case "failed":
 		return "failed"
 	default:
-		if strings.TrimSpace(ev.AccountID) != "" {
-			return "running"
-		}
-		return "queued"
+		// The public protocol has no queued state: every accepted job is running
+		// even while it is still waiting for a channel upstream (vivid parity).
+		return "running"
 	}
+}
+
+// JobResult returns the public terminal result for a job. Text results are
+// inline content (vivid parity); image/video results are presigned URLs.
+func (s *V1Service) JobResult(ctx context.Context, ev *model.EventLog) string {
+	if ev != nil && ev.Kind == "text" {
+		if strings.TrimSpace(ev.File) == "" {
+			return ""
+		}
+		data, err := s.getObjectBytes(ctx, ev.File)
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+	return s.JobResultURL(ev)
 }
 
 // JobResultURL presigns the stored result for GET (30 min). API-key results
@@ -1140,10 +1319,13 @@ func (s *V1Service) resumeUpstreamJob(ctx context.Context, ev repo.StaleEvent) {
 		}
 		return
 	}
-	data, ct, err := s.up.Download(ctx, resultURL)
-	if err != nil {
-		log.Printf("[v1] resume download %s (event %s) retry later: %v", ev.UpstreamJob, ev.ID, err)
-		return
+	data, ct := []byte(resultURL), "text/plain; charset=utf-8"
+	if ev.Kind != "text" {
+		data, ct, err = s.up.Download(ctx, resultURL)
+		if err != nil {
+			log.Printf("[v1] resume download %s (event %s) retry later: %v", ev.UpstreamJob, ev.ID, err)
+			return
+		}
 	}
 	rel := strings.TrimSpace(ev.File)
 	if rel == "" {
@@ -1199,6 +1381,9 @@ func resultExt(contentType, kind string) string {
 	}
 	if kind == "video" {
 		return "mp4"
+	}
+	if kind == "text" {
+		return "txt"
 	}
 	return "png"
 }
@@ -1318,7 +1503,7 @@ func validRefKey(uid, key string) bool {
 		return false
 	}
 	switch name[dot+1:] {
-	case "png", "jpg", "webp", "mp4", "webm", "mov", "mp3", "wav", "m4a", "ogg":
+	case "png", "jpg", "webp", "mp4", "webm", "mov", "wav", "m4a":
 		return true
 	}
 	return false
@@ -1373,7 +1558,7 @@ func presignRefMimeOK(kind, mime string) bool {
 	switch mime {
 	case "image/png", "image/jpeg", "image/webp",
 		"video/mp4", "video/webm", "video/quicktime",
-		"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/mp4", "audio/m4a", "audio/ogg":
+		"audio/wav", "audio/x-wav", "audio/mp4", "audio/m4a":
 		return true
 	}
 	return false
@@ -1430,7 +1615,7 @@ func (s *V1Service) prepareImage(ctx context.Context, principal *APIPrincipal, i
 		}
 		return nil, "", "", 0, err
 	}
-	if modelItem.Type != "image" {
+	if modelItem.Type != "image" || (!modelItem.Enabled && strings.TrimSpace(in.ChannelID) == "") {
 		return nil, "", "", 0, ErrUnknownModel
 	}
 	// Fail fast before charging if no channel serves this model.
@@ -1458,10 +1643,20 @@ func (s *V1Service) prepareImage(ctx context.Context, principal *APIPrincipal, i
 		resolution = strings.TrimSpace(in.Quality)
 	}
 	aspectRatio = snapRatio(aspectRatio, repo.JSONStrings(modelItem.Ratios))
-	if _, ok := modelPrice(modelItem, "image", resolution, "", false); !ok {
-		if fb := firstPricedResolution(modelItem); fb != "" {
-			resolution = fb
+	declared := repo.JSONStrings(modelItem.Resolutions)
+	if resolution == "" {
+		if sellable := SellableQualities(modelItem); len(sellable) > 0 {
+			resolution = sellable[0]
+		} else if len(declared) > 0 {
+			resolution = declared[0]
 		}
+	}
+	if strings.TrimSpace(in.ChannelID) == "" {
+		if !strSliceContains(SellableQualities(modelItem), resolution) {
+			return nil, "", "", 0, fmt.Errorf("%w: quality %q is unpriced or unavailable", ErrUnsupportedParams, resolution)
+		}
+	} else if len(declared) > 0 && !strSliceContains(declared, resolution) {
+		return nil, "", "", 0, fmt.Errorf("%w: quality %q is unavailable", ErrUnsupportedParams, resolution)
 	}
 	var surcharge float64
 	if in.DeAI {
@@ -1491,7 +1686,7 @@ func (s *V1Service) prepareVideo(ctx context.Context, principal *APIPrincipal, i
 		}
 		return nil, "", "", "", 0, err
 	}
-	if modelItem.Type != "video" {
+	if modelItem.Type != "video" || (!modelItem.Enabled && strings.TrimSpace(in.ChannelID) == "") {
 		return nil, "", "", "", 0, ErrUnknownModel
 	}
 	// Validate duration against the model's spec (options list or min/max range).
@@ -1523,13 +1718,23 @@ func (s *V1Service) prepareVideo(ctx context.Context, principal *APIPrincipal, i
 		aspectRatio = "16:9"
 	}
 	resolution := strings.TrimSpace(in.Resolution)
+	declared := repo.JSONStrings(modelItem.Resolutions)
 	if resolution == "" {
-		if resList := repo.JSONStrings(modelItem.Resolutions); len(resList) > 0 {
-			resolution = strings.TrimSpace(resList[0])
+		if sellable := SellableQualities(modelItem); len(sellable) > 0 {
+			resolution = strings.TrimSpace(sellable[0])
+		} else if len(declared) > 0 {
+			resolution = strings.TrimSpace(declared[0])
 		}
 		if resolution == "" {
 			resolution = "720p"
 		}
+	}
+	if strings.TrimSpace(in.ChannelID) == "" {
+		if !strSliceContains(SellableQualities(modelItem), resolution) {
+			return nil, "", "", "", 0, fmt.Errorf("%w: quality %q is unpriced or unavailable", ErrUnsupportedParams, resolution)
+		}
+	} else if len(declared) > 0 && !strSliceContains(declared, resolution) {
+		return nil, "", "", "", 0, fmt.Errorf("%w: quality %q is unavailable", ErrUnsupportedParams, resolution)
 	}
 	price, err := s.chargeForModel(ctx, principal, modelItem, "video", resolution, duration, 0, charge)
 	if err != nil {
@@ -1913,11 +2118,11 @@ func modelPrice(item *model.ModelConfig, kind, resolution, duration string, agen
 	}
 	tierPrice := func(normal, agentMap map[string]any, key string) (float64, bool) {
 		nv, ok := jsonMapFloat(normal, key)
-		if !ok {
+		if !ok || nv < 1 {
 			return 0, false
 		}
 		if agent {
-			if av, aok := jsonMapFloat(agentMap, key); aok {
+			if av, aok := jsonMapFloat(agentMap, key); aok && av >= 1 {
 				return av, true
 			}
 		}

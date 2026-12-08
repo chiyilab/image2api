@@ -546,7 +546,7 @@ func (h *UserGenerationHandler) catalogEntries(c *gin.Context) ([]gin.H, error) 
 }
 
 // publicModels — GET /api/models for the public site (docs/landing pickers).
-// Fully-priced models only (配价即上架), same shape as before.
+// Manually listed models only; unpriced tiers are hidden from the exposed quality list.
 func (h *UserGenerationHandler) publicModels(c *gin.Context) ([]gin.H, error) {
 	models, err := h.admin.Models(c.Request.Context())
 	if err != nil {
@@ -554,16 +554,19 @@ func (h *UserGenerationHandler) publicModels(c *gin.Context) ([]gin.H, error) {
 	}
 	items := make([]gin.H, 0, len(models))
 	for _, m := range models {
-		// 配价即上架：未配齐价的模型对前台不可见（绑定/配价都满足才进 /v1）。
-		if !service.ModelFullyPriced(&m) {
+		if !m.Enabled || !service.ModelSellable(&m) {
 			continue
+		}
+		qualities := service.SellableQualities(&m)
+		if m.Type == "text" {
+			qualities = []string{}
 		}
 		items = append(items, gin.H{
 			"id":          m.EffectiveName(),
 			"kind":        m.Type,
 			"type":        m.Type,
 			"ratios":      repo.JSONStrings(m.Ratios),
-			"resolutions": repo.JSONStrings(m.Resolutions),
+			"resolutions": qualities,
 			"durations":   repo.JSONStrings(m.Durations),
 			"description": m.Name,
 			"stub":        false,

@@ -9,6 +9,7 @@ import { normalizeDoc, newId, ratioToSize, serializeDoc, screenToWorld, rectsInt
 import CanvasStage from '../components/canvas/CanvasStage.vue'
 import Icon from '../components/Icon.vue'
 import SelectMenu from '../components/SelectMenu.vue'
+import { sellableQualities } from '../videoCaps'
 
 const stage = ref(null)
 
@@ -55,9 +56,7 @@ const kindModels = computed(() =>
 )
 const model = computed(() => kindModels.value.find((m) => m.id === gen.modelId) || null)
 const ratios = computed(() => model.value?.ratios?.length ? model.value.ratios : ['1:1'])
-const resolutions = computed(() => model.value?.resolutions?.length
-  ? model.value.resolutions
-  : Object.keys(model.value?.prices || {}))
+const resolutions = computed(() => sellableQualities(model.value))
 const durations = computed(() => model.value?.durations?.length ? model.value.durations : ['5s'])
 // SelectMenu options(统一全站自定义下拉样式)
 const kindOptions = [
@@ -100,8 +99,7 @@ watch(() => gen.kind, () => {
 watch(model, (m) => {
   if (!m) return
   gen.ratio = m.ratios?.[0] || '1:1'
-  const res = m.resolutions?.length ? m.resolutions : Object.keys(m.prices || {})
-  gen.resolution = res[0] || '1K'
+  gen.resolution = sellableQualities(m)[0] || '1K'
   gen.duration = m.durations?.[0] || '5s'
 })
 const selectedNotes = computed(() =>

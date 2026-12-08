@@ -873,6 +873,12 @@ func linkModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRe
 		if existing != nil && existing.Type != "" && spec.Kind != "" && existing.Type != spec.Kind {
 			return 0, 0, fmt.Errorf("模型 %s 已存在且类型不同（%s）", localID, existing.Type)
 		}
+		// Binding-level capabilities must remain the upstream channel's own
+		// snapshot. `spec` is merged below for the shared local model row; using
+		// the merged values here would incorrectly let every channel inherit the
+		// union of all channels' reference support (breaking 4296 admission).
+		bindRefImages, bindRefVideos, bindRefAudios := spec.RefImages, spec.RefVideos, spec.RefAudios
+		bindRefVideoSeconds, bindRefAudioSeconds := spec.RefVideoSeconds, spec.RefAudioSeconds
 		var local *model.ModelConfig
 		if existing != nil && existing.ID == localID {
 			local = existing
@@ -894,6 +900,7 @@ func linkModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRe
 				Name:      localID,
 				Type:      spec.Kind,
 				Provider:  "channel",
+				Enabled:   true,
 				Ratios:    jsonArray([]string{"16:9"}),
 				Prices:    datatypes.JSONMap{},
 				CreatedAt: time.Now(),
@@ -914,7 +921,20 @@ func linkModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRe
 			}
 			updated++
 		}
-		if err := chRepo.Bind(ctx, channelID, localID, spec.ID); err != nil {
+		videoSeconds := bindRefVideoSeconds
+		if bindRefVideos == 0 {
+			videoSeconds = 0
+		}
+		audioSeconds := bindRefAudioSeconds
+		if bindRefAudios == 0 {
+			audioSeconds = 0
+		}
+		caps := model.ChannelModel{
+			RefImageMax: intPtr(int(bindRefImages)), RefVideoMax: intPtr(int(bindRefVideos)),
+			RefVideoSecMax: intPtr(int(videoSeconds)), RefAudioMax: intPtr(int(bindRefAudios)),
+			RefAudioSecMax: intPtr(int(audioSeconds)),
+		}
+		if err := chRepo.Bind(ctx, channelID, localID, spec.ID, caps); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -984,6 +1004,8 @@ func existingDuration(local *model.ModelConfig) *upstream.RemoteDuration {
 }
 
 // mergeStrings unions two ordered lists, existing entries first.
+func intPtr(v int) *int { return &v }
+
 func mergeStrings(existing, incoming []string) []string {
 	out := slices.Clone(existing)
 	seen := make(map[string]bool, len(out))

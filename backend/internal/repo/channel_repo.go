@@ -20,8 +20,13 @@ func NewChannelRepository(db *gorm.DB) *ChannelRepository {
 // ChannelWithUpstream pairs a channel row with the upstream model name a
 // binding carries — the shape dispatch needs in one fetch.
 type ChannelWithUpstream struct {
-	Channel       model.Channel
-	UpstreamModel string
+	Channel        model.Channel
+	UpstreamModel  string
+	RefImageMax    *int
+	RefVideoMax    *int
+	RefVideoSecMax *int
+	RefAudioMax    *int
+	RefAudioSecMax *int
 }
 
 func (r *ChannelRepository) List(ctx context.Context) ([]model.Channel, error) {
@@ -84,11 +89,18 @@ func (r *ChannelRepository) Bindings(ctx context.Context, channelID string) ([]m
 
 // Bind upserts one channel↔model binding (upstream model name is refreshed on
 // conflict so re-import can rename it).
-func (r *ChannelRepository) Bind(ctx context.Context, channelID, modelID, upstreamModel string) error {
-	row := model.ChannelModel{ChannelID: channelID, ModelID: modelID, UpstreamModel: upstreamModel}
+func (r *ChannelRepository) Bind(ctx context.Context, channelID, modelID, upstreamModel string, caps model.ChannelModel) error {
+	row := model.ChannelModel{
+		ChannelID: channelID, ModelID: modelID, UpstreamModel: upstreamModel,
+		RefImageMax: caps.RefImageMax, RefVideoMax: caps.RefVideoMax, RefVideoSecMax: caps.RefVideoSecMax,
+		RefAudioMax: caps.RefAudioMax, RefAudioSecMax: caps.RefAudioSecMax,
+	}
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "channel_id"}, {Name: "model_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"upstream_model", "updated_at"}),
+		Columns: []clause.Column{{Name: "channel_id"}, {Name: "model_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"upstream_model", "ref_image_max", "ref_video_max", "ref_video_sec_max",
+			"ref_audio_max", "ref_audio_sec_max", "updated_at",
+		}),
 	}).Create(&row).Error
 }
 
@@ -109,11 +121,16 @@ func (r *ChannelRepository) DeleteBindingsByModel(ctx context.Context, modelID s
 func (r *ChannelRepository) ForModel(ctx context.Context, modelID string) ([]ChannelWithUpstream, error) {
 	var rows []struct {
 		model.Channel
-		UpstreamModel string `gorm:"column:upstream_model"`
+		UpstreamModel  string `gorm:"column:upstream_model"`
+		RefImageMax    *int   `gorm:"column:ref_image_max"`
+		RefVideoMax    *int   `gorm:"column:ref_video_max"`
+		RefVideoSecMax *int   `gorm:"column:ref_video_sec_max"`
+		RefAudioMax    *int   `gorm:"column:ref_audio_max"`
+		RefAudioSecMax *int   `gorm:"column:ref_audio_sec_max"`
 	}
 	err := r.db.WithContext(ctx).
 		Table("channels").
-		Select("channels.*, channel_models.upstream_model").
+		Select("channels.*, channel_models.upstream_model, channel_models.ref_image_max, channel_models.ref_video_max, channel_models.ref_video_sec_max, channel_models.ref_audio_max, channel_models.ref_audio_sec_max").
 		Joins("JOIN channel_models ON channel_models.channel_id = channels.id").
 		Where("channel_models.model_id = ? AND channels.enabled = ?", modelID, true).
 		Order("channels.id asc").
@@ -123,7 +140,11 @@ func (r *ChannelRepository) ForModel(ctx context.Context, modelID string) ([]Cha
 	}
 	out := make([]ChannelWithUpstream, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, ChannelWithUpstream{Channel: row.Channel, UpstreamModel: row.UpstreamModel})
+		out = append(out, ChannelWithUpstream{
+			Channel: row.Channel, UpstreamModel: row.UpstreamModel,
+			RefImageMax: row.RefImageMax, RefVideoMax: row.RefVideoMax, RefVideoSecMax: row.RefVideoSecMax,
+			RefAudioMax: row.RefAudioMax, RefAudioSecMax: row.RefAudioSecMax,
+		})
 	}
 	return out, nil
 }
@@ -134,11 +155,16 @@ func (r *ChannelRepository) ForModel(ctx context.Context, modelID string) ([]Cha
 func (r *ChannelRepository) ForModelAnyState(ctx context.Context, modelID string) ([]ChannelWithUpstream, error) {
 	var rows []struct {
 		model.Channel
-		UpstreamModel string `gorm:"column:upstream_model"`
+		UpstreamModel  string `gorm:"column:upstream_model"`
+		RefImageMax    *int   `gorm:"column:ref_image_max"`
+		RefVideoMax    *int   `gorm:"column:ref_video_max"`
+		RefVideoSecMax *int   `gorm:"column:ref_video_sec_max"`
+		RefAudioMax    *int   `gorm:"column:ref_audio_max"`
+		RefAudioSecMax *int   `gorm:"column:ref_audio_sec_max"`
 	}
 	err := r.db.WithContext(ctx).
 		Table("channels").
-		Select("channels.*, channel_models.upstream_model").
+		Select("channels.*, channel_models.upstream_model, channel_models.ref_image_max, channel_models.ref_video_max, channel_models.ref_video_sec_max, channel_models.ref_audio_max, channel_models.ref_audio_sec_max").
 		Joins("JOIN channel_models ON channel_models.channel_id = channels.id").
 		Where("channel_models.model_id = ?", modelID).
 		Order("channels.id asc").
@@ -148,7 +174,11 @@ func (r *ChannelRepository) ForModelAnyState(ctx context.Context, modelID string
 	}
 	out := make([]ChannelWithUpstream, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, ChannelWithUpstream{Channel: row.Channel, UpstreamModel: row.UpstreamModel})
+		out = append(out, ChannelWithUpstream{
+			Channel: row.Channel, UpstreamModel: row.UpstreamModel,
+			RefImageMax: row.RefImageMax, RefVideoMax: row.RefVideoMax, RefVideoSecMax: row.RefVideoSecMax,
+			RefAudioMax: row.RefAudioMax, RefAudioSecMax: row.RefAudioSecMax,
+		})
 	}
 	return out, nil
 }

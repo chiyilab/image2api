@@ -89,6 +89,11 @@ func (s *AdminReadService) ModelsView(ctx context.Context) ([]map[string]any, er
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
 		_, bound := routable[item.ID]
+		listingBlock := ""
+		if !ModelSellable(&item) {
+			listingBlock = "no_sellable_price"
+		}
+		listed := item.Enabled && listingBlock == ""
 		out = append(out, map[string]any{
 			"id":       item.ID,
 			"alias":    item.Alias,
@@ -96,8 +101,15 @@ func (s *AdminReadService) ModelsView(ctx context.Context) ([]map[string]any, er
 			"name":     item.Name,
 			"provider": item.Provider,
 			"channels": channelNames[item.ID],
-			// 配价即上架（无启停开关）：全档位有价 + 绑定了启用渠道才算可售。
-			"sellable":              bound && ModelFullyPriced(&item),
+			"enabled":  item.Enabled,
+			"listed":   listed,
+			// Empty means pricing no longer blocks listing. Missing channels are a
+			// dispatch blocker, but not a listing blocker (vivid parity).
+			"listing_block":       listingBlock,
+			"has_enabled_channel": bound,
+			// sellable is the effective listing flag kept under the legacy key for
+			// playground/home/docs consumers.
+			"sellable":              listed,
 			"ratios":                repo.JSONStrings(item.Ratios),
 			"prices":                map[string]any(item.Prices),
 			"resolutions":           repo.JSONStrings(item.Resolutions),

@@ -21,3 +21,12 @@ export function presetMap(list) {
   for (const p of list || []) if (p?.key) out[p.key] = p
   return out
 }
+
+// sellableQualities is the public quality list: capabilities may contain more
+// tiers, but only rows whose NORMAL price is at least 1 are consumer-visible.
+export function sellableQualities(model) {
+  const declaredList = model?.resolutions || []
+  const priced = (q) => Number(model?.prices?.[q]) >= 1
+  if (declaredList.length) return declaredList.filter(priced)
+  return Object.keys(model?.prices || {}).filter(priced)
+}
