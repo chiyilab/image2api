@@ -341,7 +341,7 @@ docker-compose.yml             Docker 编排
 
 - ⚡ **fun 框架**：[github.com/chiyilab/fun](https://github.com/chiyilab/fun)
 - 🛠️ **配套 CLI**：[github.com/chiyilab/fun-cli](https://github.com/chiyilab/fun-cli) —— `fun new` / `fun gen` / `fun run` / `fun docs`
-- 💬 **fun / fun-cli 联系方式**：QQ 群 `605067997` · 邮箱 `1114639355@qq.com`
+- 💬 **fun / fun-cli 联系方式**：客服 QQ `1114639355` · QQ 群 `605067997` · 邮箱 `1114639355@qq.com`
 
 <a id="contact"></a>
 

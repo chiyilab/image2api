@@ -342,7 +342,7 @@ docker-compose.yml             Docker orchestration
 
 - ⚡ **fun framework**: [github.com/chiyilab/fun](https://github.com/chiyilab/fun)
 - 🛠️ **Companion CLI**: [github.com/chiyilab/fun-cli](https://github.com/chiyilab/fun-cli) — `fun new` / `fun gen` / `fun run` / `fun docs`
-- 💬 **fun / fun-cli contact**: QQ group `605067997` · Email `1114639355@qq.com`
+- 💬 **fun / fun-cli contact**: Support QQ `1114639355` · QQ group `605067997` · Email `1114639355@qq.com`
 
 <a id="contact"></a>
 
