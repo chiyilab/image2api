@@ -23,7 +23,7 @@ Unify multiple vividai upstreams behind one schedulable, billable generation pla
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License" /></a>
 </p>
 
-[Live Demo](https://vividai.run) · [Shop](https://shop.cyi.cc/) · [Features](#features) · [Deploy](#deploy) · [API](#api) · [Contact](#contact)
+[Live Demo](https://vividai.run) · [Shop](https://shop.cyi.cc/) · [Features](#features) · [Deploy](#deploy) · [API](#api) · [Ecosystem](#ecosystem) · [Contact](#contact)
 
 <br />
 
@@ -335,6 +335,14 @@ docker-compose.yml             Docker orchestration
 ```
 
 </details>
+
+<a id="ecosystem"></a>
+
+## 🌐 Ecosystem & Community
+
+- ⚡ **fun framework**: [github.com/chiyilab/fun](https://github.com/chiyilab/fun)
+- 🛠️ **Companion CLI**: [github.com/chiyilab/fun-cli](https://github.com/chiyilab/fun-cli) — `fun new` / `fun gen` / `fun run` / `fun docs`
+- 💬 **fun / fun-cli contact**: QQ group `605067997` · Email `1114639355@qq.com`
 
 <a id="contact"></a>
 

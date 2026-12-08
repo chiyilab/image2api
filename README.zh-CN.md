@@ -23,7 +23,7 @@
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License" /></a>
 </p>
 
-[在线体验](https://vividai.run) · [联动小铺](https://shop.cyi.cc/) · [功能全景](#features) · [快速部署](#deploy) · [API 速览](#api) · [联系方式](#contact)
+[在线体验](https://vividai.run) · [联动小铺](https://shop.cyi.cc/) · [功能全景](#features) · [快速部署](#deploy) · [API 速览](#api) · [生态与社区](#ecosystem) · [联系方式](#contact)
 
 <br />
 
@@ -334,6 +334,14 @@ docker-compose.yml             Docker 编排
 ```
 
 </details>
+
+<a id="ecosystem"></a>
+
+## 🌐 生态系统与社区
+
+- ⚡ **fun 框架**：[github.com/chiyilab/fun](https://github.com/chiyilab/fun)
+- 🛠️ **配套 CLI**：[github.com/chiyilab/fun-cli](https://github.com/chiyilab/fun-cli) —— `fun new` / `fun gen` / `fun run` / `fun docs`
+- 💬 **fun / fun-cli 联系方式**：QQ 群 `605067997` · 邮箱 `1114639355@qq.com`
 
 <a id="contact"></a>
 
