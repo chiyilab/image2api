@@ -41,6 +41,23 @@ watch(() => route.path, () => {
     }
   }
 }, { immediate: true })
+
+const QQ_GROUP = '1106849765'
+const qqCopied = ref(false)
+async function copyQqGroup() {
+  try {
+    await navigator.clipboard.writeText(QQ_GROUP)
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = QQ_GROUP
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    ta.remove()
+  }
+  qqCopied.value = true
+  setTimeout(() => { qqCopied.value = false }, 1600)
+}
 </script>
 
 <template>
@@ -87,6 +104,14 @@ watch(() => route.path, () => {
       </nav>
 
       <div class="p-3 border-t border-t-[color:var(--ink-soft)] space-y-1">
+        <button type="button" @click="copyQqGroup" title="点击复制 QQ 群号"
+                class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 mb-1 text-left border border-sky-200 bg-gradient-to-br from-sky-50 to-sky-100 hover:border-sky-300 hover:shadow-[0_3px_12px_-3px_rgba(2,132,199,0.28)] active:scale-[0.98] transition-all">
+          <span class="inline-flex items-center justify-center h-6 px-1.5 rounded-md bg-gradient-to-br from-sky-400 to-sky-600 text-white text-[11px] font-extrabold shrink-0">QQ</span>
+          <span class="flex flex-col leading-tight min-w-0">
+            <span class="text-[11px] font-semibold text-sky-700">{{ qqCopied ? '已复制群号 ✓' : '官方交流群' }}</span>
+            <span class="text-[13px] font-extrabold text-sky-900 tracking-wide tabular-nums">1106849765</span>
+          </span>
+        </button>
         <router-link to="/user"
                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-[color:var(--fg-2)] hover:bg-[var(--hover)] hover:text-[color:var(--fg)] transition-colors">
           <Icon name="spark" class="w-3.5 h-3.5" /> 用户端
