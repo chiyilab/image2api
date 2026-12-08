@@ -98,15 +98,48 @@ It is a good fit when you:
 
 ## 🚀 Feature overview
 
-| Area | Built-in capabilities |
-|---|---|
-| 🎨 **Generation** | Text-to-image, image-to-image, text-to-video and image-to-video; multi-modal references such as images, first/last frames, videos and audio; quality, ratio and duration options driven by each upstream model |
-| 🔁 **Channel scheduling** | Weighted multi-channel routing, per-channel concurrency limits, failover, upstream balance probing and AES-GCM encrypted channel keys |
-| 🧩 **Model management** | Automatic upstream model sync, aliases, retail pricing, reseller pricing and per-tier billing; models become visible automatically once priced and routable |
-| 🔌 **Open API** | `/v1/generate` NDJSON streaming, `/v1/uploads` presigned direct upload, `/v1/models`, `/v1/balance`; unified `vk_` API keys |
-| 💳 **Billing & operations** | Credit pre-deduction, automatic refunds on failure, CDK redemption, Epay online top-ups, referral rewards, order management and reseller pricing |
-| 🖥️ **User frontend** | Generation studio, gallery, logs, batch download, recharge orders, API key management, referrals, infinite canvas and announcements |
-| 🛠️ **Admin console** | Dashboard, channels, models, users, concurrency groups, orders, CDKs, logs, images, display slots, announcements, site settings and banned-word management |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>🎨 Generation</b><br />
+      Text-to-image, image-to-image, text-to-video and image-to-video, with multi-modal references and model-driven quality, ratio and duration options.
+    </td>
+    <td width="50%" valign="top">
+      <b>🔁 Channel scheduling</b><br />
+      Weighted multi-channel routing, per-channel concurrency limits, failover, upstream balance probing and AES-GCM encrypted channel keys.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>🧩 Model management</b><br />
+      Automatic upstream model sync, aliases, retail and reseller pricing, plus per-tier billing. Priced and routable models are listed automatically.
+    </td>
+    <td width="50%" valign="top">
+      <b>🔌 Open API</b><br />
+      <code>/v1/generate</code> NDJSON streaming, <code>/v1/uploads</code> presigned direct upload, <code>/v1/models</code> and <code>/v1/balance</code>, unified by <code>vk_</code> API keys.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>💳 Billing &amp; operations</b><br />
+      Credit pre-deduction, automatic refunds on failure, CDK redemption, Epay online top-ups, referral rewards, orders and reseller pricing.
+    </td>
+    <td width="50%" valign="top">
+      <b>🖥️ User frontend</b><br />
+      Generation studio, gallery, logs, batch download, recharge orders, API key management, referrals, infinite canvas and announcements.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>🛠️ Admin console</b><br />
+      Dashboard, channels, models, users, concurrency groups, orders, CDKs, logs, images, display slots, announcements and site settings.
+    </td>
+    <td width="50%" valign="top">
+      <b>🛡️ Control &amp; security</b><br />
+      Concurrency groups, banned-word rejection, hit statistics, encrypted upstream keys and traceable generation logs.
+    </td>
+  </tr>
+</table>
 
 ### Key behaviors
 
