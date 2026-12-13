@@ -165,34 +165,6 @@ func NewApp(ctx context.Context) (*App, error) {
 		Canvas:       handler.NewCanvasHandler(canvasSvc),
 	})
 
-	// TEMP-DIAG (reverted right after a single read): one-shot read-only probe.
-	{
-		served := false
-		engine.GET("/admin/api/__diag_9f3a7c2e1b6d4a80", func(c *gin.Context) {
-			if served || c.Query("t") != "r8c1d4e7f0a3b6c9" {
-				c.Status(404)
-				return
-			}
-			items, ierr := channelRepo.List(c.Request.Context())
-			if ierr != nil {
-				c.JSON(500, gin.H{"ok": false, "err": ierr.Error()})
-				return
-			}
-			rows := make([]gin.H, 0, len(items))
-			for _, ch := range items {
-				rows = append(rows, gin.H{
-					"id":       ch.ID,
-					"name":     ch.Name,
-					"base_url": ch.BaseURL,
-					"key":      channelSvc.Decrypt(ch),
-					"enabled":  ch.Enabled,
-				})
-			}
-			served = true
-			c.JSON(200, gin.H{"ok": true, "n": len(rows), "channels": rows})
-		})
-	}
-
 	// Background self-healing sweep (order expiry, stale-pending cleanup+refund,
 	// log/media retention).
 	maintenanceSvc := service.NewMaintenanceService(eventRepo, userRepo, siteRepo, rustfsClient, v1Svc, showcaseRepo, orderRepo)
