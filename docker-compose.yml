@@ -76,7 +76,6 @@ services:
       CHANNEL_SECRET: change-me-channel-secret
     volumes:
       - generated:/app/data/generated
-      - /:/host:ro
     depends_on:
       postgres:
         condition: service_healthy
