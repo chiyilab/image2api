@@ -138,7 +138,7 @@ async function copyQqGroup() {
 
 <style scoped>
 .admin-tag {
-  background: linear-gradient(120deg, #18181b, #52525b);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

@@ -270,7 +270,7 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
 .m-link.m-on {
   color: #fff;
   font-weight: 700;
-  background: linear-gradient(120deg, #18181b, #27272a);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   border-color: transparent;
   box-shadow: 0 4px 14px var(--accent-glow);
 }
@@ -318,7 +318,7 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
   font-size: 13.5px;
   font-weight: 800;
   color: #fff;
-  background: linear-gradient(120deg, #18181b, #27272a 55%, #52525b 140%);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   border: 1px solid rgb(255 255 255 / 0.16);
   cursor: pointer;
   box-shadow: 0 6px 18px var(--accent-glow);

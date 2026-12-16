@@ -57,7 +57,7 @@ video {
   --glass-border: rgb(255 255 255 / 0.55);
   --glass-shadow: 0 8px 28px rgb(24 24 27 / 0.07), 0 2px 8px rgb(24 21 36 / 0.04);
   --glass-shadow-lg: 0 16px 44px rgb(24 24 27 / 0.12), 0 4px 12px rgb(24 21 36 / 0.05);
-  --accent-glow: rgb(24 24 27 / 0.25);
+  --accent-glow: rgb(124 58 237 / 0.32);
   /* brand accent — violet. Drives primary buttons, selected states, focus
      rings, links and active nav across the app. */
   --accent: #7c3aed;
@@ -102,7 +102,7 @@ html.dark {
   --glass-border: rgb(255 255 255 / 0.12);
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.35), 0 2px 8px rgb(0 0 0 / 0.2);
   --glass-shadow-lg: 0 18px 50px rgb(0 0 0 / 0.5), 0 4px 14px rgb(0 0 0 / 0.3);
-  --accent-glow: rgb(24 24 27 / 0.45);
+  --accent-glow: rgb(139 92 246 / 0.4);
   --accent: #8b5cf6;
   --accent-strong: #a78bfa;
   --accent-soft: rgb(139 92 246 / 0.14);

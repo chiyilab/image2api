@@ -737,7 +737,7 @@ html.dark .num, html.dark .txt, html.dark .field {
 .btn-primary {
   padding: 0.55rem 1.15rem; border-radius: 0.6rem;
   font-size: 0.8rem; font-weight: 800; color: white;
-  background: linear-gradient(120deg, #18181b, #27272a);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   border: 1px solid rgb(255 255 255 / 0.16);
   box-shadow: 0 6px 18px var(--accent-glow);
   transition: filter 0.15s, transform 0.12s, box-shadow 0.15s, opacity 0.15s;

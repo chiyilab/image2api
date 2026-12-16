@@ -1376,7 +1376,7 @@ const saveLabel = computed(() => ({
 }
 .cv-chip.is-on {
   color: #fff;
-  background: linear-gradient(120deg, #18181b, #27272a);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   border-color: transparent;
   box-shadow: 0 4px 14px var(--accent-glow);
 }
@@ -1518,7 +1518,7 @@ const saveLabel = computed(() => ({
   padding: 10px;
   border-radius: 11px;
   border: 1px solid rgb(255 255 255 / 0.18);
-  background: linear-gradient(120deg, #18181b, #27272a 55%, #52525b 140%);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   color: #fff;
   font-size: 14px;
   font-weight: 800;

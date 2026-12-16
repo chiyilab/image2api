@@ -129,7 +129,7 @@ onUnmounted(clearTimers)
           <p class="text-sm text-[color:var(--fg-3)] mt-1">二维码已失效,订单已取消</p>
           <p class="text-xs text-[color:var(--fg-faint)] mt-1">如需充值请重新下单</p>
           <button @click="finish" class="mt-5 rounded-lg text-white border border-white/20 px-5 py-2 text-sm font-extrabold hover:-translate-y-0.5 active:translate-y-0.5 transition-all"
-                  style="background: linear-gradient(120deg, #18181b, #52525b); box-shadow: 0 8px 20px var(--accent-glow)">关闭</button>
+                  style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%); box-shadow: 0 8px 20px var(--accent-glow)">关闭</button>
         </div>
 
         <!-- pending -->
