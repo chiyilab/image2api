@@ -329,7 +329,7 @@ async function copyQqGroup() {
   --primary-soft: rgba(24, 24, 27, 0.06);
   --grad: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
-  --shadow-glow: 0 10px 24px -10px rgba(9, 9, 11, 0.5);
+  --shadow-glow: 0 10px 26px -8px rgba(124, 58, 237, 0.55);
   --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --font-display: ui-sans-serif, system-ui, sans-serif;
   position: relative;
@@ -350,7 +350,10 @@ async function copyQqGroup() {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(900px 520px at 70% 10%, rgba(244, 114, 52, 0.07), transparent 70%);
+  background:
+    radial-gradient(880px 520px at 72% 8%, rgba(124, 58, 237, 0.08), transparent 68%),
+    radial-gradient(720px 480px at 12% 78%, rgba(56, 189, 248, 0.05), transparent 66%),
+    radial-gradient(640px 420px at 88% 82%, rgba(167, 139, 250, 0.06), transparent 66%);
 }
 .hero-wrap {
   position: relative;
@@ -487,11 +490,11 @@ html.dark .art { border-color: var(--ink-soft); }
   padding: 7px 16px;
   border-radius: 999px;
   background: var(--surface);
-  border: 1px solid rgba(24, 24, 27, 0.22);
+  border: 1px solid rgba(124, 58, 237, 0.18);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--fg-2);
-  box-shadow: 0 2px 10px rgba(24, 24, 27, 0.08);
+  box-shadow: 0 2px 10px rgba(76, 29, 149, 0.08);
 }
 .badge-dot {
   width: 7px;
@@ -512,7 +515,7 @@ html.dark .art { border-color: var(--ink-soft); }
 }
 .outline {
   color: transparent;
-  background: linear-gradient(115deg, #18181b, #71717a);
+  background: linear-gradient(115deg, #8b5cf6 0%, #6d28d9 55%, #4f46e5 100%);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -545,7 +548,7 @@ html.dark .art { border-color: var(--ink-soft); }
   transition: box-shadow 0.25s ease;
 }
 .composer:focus-within {
-  box-shadow: 0 0 0 4px rgba(24, 24, 27, 0.1), 0 20px 54px -12px rgba(24, 24, 27, 0.45);
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.12), 0 20px 54px -12px rgba(76, 29, 149, 0.35);
 }
 .composer-icon {
   width: 18px;
@@ -616,9 +619,9 @@ html.dark .art { border-color: var(--ink-soft); }
   transition: border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 .tip:hover {
-  color: var(--accent);
-  border-color: rgba(24, 24, 27, 0.45);
-  background: rgba(24, 24, 27, 0.04);
+  color: var(--accent-fg, #6d28d9);
+  border-color: rgba(124, 58, 237, 0.45);
+  background: rgba(124, 58, 237, 0.06);
   transform: translateY(-1px);
 }
 

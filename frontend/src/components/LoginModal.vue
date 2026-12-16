@@ -321,7 +321,8 @@ html.dark .card {
 .tab:hover { color: var(--fg); }
 .tab-on {
   color: #fff;
-  background: linear-gradient(120deg, #18181b, #27272a);
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  box-shadow: 0 3px 10px -2px rgb(124 58 237 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.2);
   border-color: transparent;
   box-shadow: 0 4px 14px var(--accent-glow);
 }
@@ -386,13 +387,15 @@ html.dark .fld:-webkit-autofill:focus {
   display: flex; align-items: center; justify-content: center; gap: 0.5rem;
   padding: 0.72rem 0; border-radius: 0.65rem; font-size: 0.9rem; font-weight: 800;
   letter-spacing: 0.02em; color: white; margin-top: 0.35rem;
-  background: linear-gradient(120deg, #18181b, #27272a 55%, #52525b 140%);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  border: 1px solid rgb(109 40 217 / 0.55);
+  box-shadow: 0 8px 22px -8px rgb(124 58 237 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.18);
   border: 1px solid rgb(255 255 255 / 0.16);
   box-shadow: 0 8px 22px var(--accent-glow);
   transition: transform 0.13s, box-shadow 0.13s, filter 0.15s;
 }
-.btn-primary:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 12px 30px var(--accent-glow); }
-.btn-primary:active:not(:disabled) { transform: scale(0.98) translateY(1px); box-shadow: 0 4px 12px var(--accent-glow); }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 12px 30px -8px rgb(124 58 237 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.18); }
+.btn-primary:active:not(:disabled) { transform: scale(0.98) translateY(1px); box-shadow: 0 4px 12px -4px rgb(124 58 237 / 0.5); }
 .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .spinner {
