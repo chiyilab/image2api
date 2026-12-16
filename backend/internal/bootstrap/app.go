@@ -68,9 +68,11 @@ func NewApp(ctx context.Context) (*App, error) {
 		`ON cdk_codes (batch_id, redeemed_by) WHERE type = 'marketing' AND redeemed_by IS NOT NULL`).Error; err != nil {
 		return nil, fmt.Errorf("cdk marketing index: %w", err)
 	}
-	// 配价即上架（vivid 同款）：models 不再有启停开关，删遗留列。
-	if err := db.WithContext(ctx).Exec(`ALTER TABLE model_configs DROP COLUMN IF EXISTS enabled`).Error; err != nil {
-		return nil, fmt.Errorf("drop model_configs.enabled: %w", err)
+	// vivid 迁移 184 同款回填：功能上线前的渠道绑定没有档位快照，先用模型
+	// 当前档位补齐（视同该渠道提供全部档位），下次同步会记录真实档位。
+	if err := db.WithContext(ctx).Exec(`UPDATE channel_models SET qualities = model_configs.resolutions `+
+		`FROM model_configs WHERE model_configs.id = channel_models.model_id AND channel_models.qualities IS NULL`).Error; err != nil {
+		return nil, fmt.Errorf("backfill channel_models.qualities: %w", err)
 	}
 	// 首页展示位不再支持 bento，清掉遗留记录。
 	if err := db.WithContext(ctx).Exec(`DELETE FROM showcase_items WHERE kind = 'bento'`).Error; err != nil {

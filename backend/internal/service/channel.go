@@ -873,29 +873,38 @@ func linkModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRe
 		if existing != nil && existing.Type != "" && spec.Kind != "" && existing.Type != spec.Kind {
 			return 0, 0, fmt.Errorf("模型 %s 已存在且类型不同（%s）", localID, existing.Type)
 		}
+		if existing != nil && existing.ID == localID && spec.defaultTextTier {
+			// The upstream omitted the tier name, not the local pricing tier.
+			if tiers := repo.JSONStrings(existing.Resolutions); len(tiers) == 1 {
+				spec.Qualities = tiers
+			}
+		}
 		// Binding-level capabilities must remain the upstream channel's own
 		// snapshot. `spec` is merged below for the shared local model row; using
 		// the merged values here would incorrectly let every channel inherit the
-		// union of all channels' reference support (breaking 4296 admission).
+		// union of all channels' capabilities (breaking 4296 admission and
+		// per-tier dispatch).
 		bindRefImages, bindRefVideos, bindRefAudios := spec.RefImages, spec.RefVideos, spec.RefAudios
 		bindRefVideoSeconds, bindRefAudioSeconds := spec.RefVideoSeconds, spec.RefAudioSeconds
-		var local *model.ModelConfig
-		if existing != nil && existing.ID == localID {
-			local = existing
-			if spec.defaultTextTier {
-				// The upstream omitted the tier name, not the local pricing tier.
-				if tiers := repo.JSONStrings(local.Resolutions); len(tiers) == 1 {
-					spec.Qualities = tiers
-				}
-			}
-			// 同名模型按渠道能力拼装：档位取并集、参考上限取更大值，已有档位
-			// 不会被后续渠道删掉（vivid mergeModelSpec 语义）。
-			spec = mergeSpecWithExisting(local, spec)
+		bindQualities := slices.Clone(spec.Qualities)
+		videoSeconds := bindRefVideoSeconds
+		if bindRefVideos == 0 {
+			videoSeconds = 0
 		}
-		switch {
-		case local == nil:
+		audioSeconds := bindRefAudioSeconds
+		if bindRefAudios == 0 {
+			audioSeconds = 0
+		}
+		caps := model.ChannelModel{
+			RefImageMax: intPtr(int(bindRefImages)), RefVideoMax: intPtr(int(bindRefVideos)),
+			RefVideoSecMax: intPtr(int(videoSeconds)), RefAudioMax: intPtr(int(bindRefAudios)),
+			RefAudioSecMax: intPtr(int(audioSeconds)),
+			Qualities: jsonArray(bindQualities),
+		}
+		if existing == nil {
+			// 首个渠道导入：模型规格即上游规格，无需合并。
 			patch := modelPatchFromSpec(spec, nil)
-			local = &model.ModelConfig{
+			local := &model.ModelConfig{
 				ID:        localID,
 				Name:      localID,
 				Type:      spec.Kind,
@@ -910,44 +919,115 @@ func linkModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRe
 				return 0, 0, fmt.Errorf("model %s: %w", localID, err)
 			}
 			created++
-		case local.DeletedAt.Valid || !modelSpecUnchanged(local, spec):
-			// 规格有变化（或软删行复活）才算“更新”；原样重导不打扰定价行。
-			patch := modelPatchFromSpec(spec, local)
-			if local.DeletedAt.Valid {
-				patch["deleted_at"] = nil // revive
+			if err := chRepo.Bind(ctx, channelID, localID, spec.ID, caps); err != nil {
+				return 0, 0, err
+			}
+			continue
+		}
+		// 先写绑定快照，再按“所有渠道档位并集”重算模型档位——上游新增或删除
+		// 档位都会生效，且只看单个渠道真实提供的档位（vivid 4fd6a25 语义）。
+		if err := chRepo.Bind(ctx, channelID, localID, spec.ID, caps); err != nil {
+			return 0, 0, err
+		}
+		bindings, berr := chRepo.BindingsForModel(ctx, localID)
+		if berr != nil {
+			return 0, 0, fmt.Errorf("model %s: %w", localID, berr)
+		}
+		previous := repo.JSONStrings(existing.Resolutions)
+		spec = mergeSpecWithExisting(existing, spec, unionChannelQualities(previous, bindings))
+		// vivid 86857f4：只保留“同步前已在且仍在并集中”的档位定价；被上游移除的
+		// 档位价格随同步清除（代理价同规则），恢复上架需重新定价。
+		patch := modelPatchFromSpec(spec, existing)
+		pruned := pruneSyncedTierPrices(patch, existing, spec.Qualities)
+		if existing.DeletedAt.Valid {
+			patch["deleted_at"] = nil // revive
+		}
+		specChanged := existing.DeletedAt.Valid || !modelSpecUnchanged(existing, spec)
+		if specChanged || pruned > 0 {
+			if !specChanged {
+				// 规格未变但清掉了孤儿定价：只写定价字段，其余按原样。
+				patch = map[string]any{"prices": patch["prices"], "prices_agent": patch["prices_agent"]}
 			}
 			if _, err := modelRepo.UpdateAny(ctx, localID, patch); err != nil {
 				return 0, 0, fmt.Errorf("model %s: %w", localID, err)
 			}
 			updated++
 		}
-		videoSeconds := bindRefVideoSeconds
-		if bindRefVideos == 0 {
-			videoSeconds = 0
-		}
-		audioSeconds := bindRefAudioSeconds
-		if bindRefAudios == 0 {
-			audioSeconds = 0
-		}
-		caps := model.ChannelModel{
-			RefImageMax: intPtr(int(bindRefImages)), RefVideoMax: intPtr(int(bindRefVideos)),
-			RefVideoSecMax: intPtr(int(videoSeconds)), RefAudioMax: intPtr(int(bindRefAudios)),
-			RefAudioSecMax: intPtr(int(audioSeconds)),
-		}
-		if err := chRepo.Bind(ctx, channelID, localID, spec.ID, caps); err != nil {
-			return 0, 0, err
-		}
 	}
 	return created, updated, nil
 }
 
+// unionChannelQualities is the union of the tiers every bound channel offers:
+// a tier appears when any channel adds it and disappears once none offers it.
+// Existing order is kept and new tiers are appended. A binding without a tier
+// snapshot yet could offer anything, so while one exists nothing is removed
+// (vivid channelQualities parity).
+func unionChannelQualities(existing []string, bindings []model.ChannelModel) []string {
+	var union []string
+	unknown := false
+	for _, binding := range bindings {
+		if len(binding.Qualities) == 0 {
+			unknown = true
+			continue
+		}
+		for _, quality := range repo.JSONStrings(binding.Qualities) {
+			if !slices.Contains(union, quality) {
+				union = append(union, quality)
+			}
+		}
+	}
+	out := make([]string, 0, len(union))
+	for _, quality := range existing {
+		if unknown || slices.Contains(union, quality) {
+			out = append(out, quality)
+		}
+	}
+	for _, quality := range union {
+		if !slices.Contains(out, quality) {
+			out = append(out, quality)
+		}
+	}
+	return out
+}
+
+// pruneSyncedTierPrices narrows the pricing patch to tiers that were priced
+// before AND survive the sync union; removed/orphan tier prices are cleared.
+// Returns how many entries were pruned across both maps.
+func pruneSyncedTierPrices(patch map[string]any, existing *model.ModelConfig, synced []string) int {
+	keep := func(quality string) bool {
+		return slices.Contains(repo.JSONStrings(existing.Resolutions), quality) && slices.Contains(synced, quality)
+	}
+	pruned := 0
+	for _, key := range []string{"prices", "prices_agent"} {
+		current := existing.Prices
+		if key == "prices_agent" {
+			current = existing.PricesAgent
+		}
+		filtered := datatypes.JSONMap{}
+		for quality, price := range current {
+			if keep(quality) {
+				filtered[quality] = price
+			} else {
+				pruned++
+			}
+		}
+		if pruned > 0 || len(filtered) != len(current) {
+			patch[key] = filtered
+		} else {
+			delete(patch, key)
+		}
+	}
+	return pruned
+}
+
 // mergeSpecWithExisting unions capabilities across channels sharing one local
-// model code (vivid mergeModelSpec parity): quality tiers union with existing
-// first, reference caps take the larger value, and duration merging only
+// model code (vivid mergeModelSpec parity): quality tiers come precomputed as
+// the cross-channel union (caller's job — they can shrink when upstream drops
+// them), reference caps take the larger value, and duration merging only
 // happens when both sides use the same mode — incompatible modes keep the
 // existing configuration instead of guessing.
-func mergeSpecWithExisting(local *model.ModelConfig, spec ChannelModelSpec) ChannelModelSpec {
-	spec.Qualities = mergeStrings(repo.JSONStrings(local.Resolutions), spec.Qualities)
+func mergeSpecWithExisting(local *model.ModelConfig, spec ChannelModelSpec, qualities []string) ChannelModelSpec {
+	spec.Qualities = qualities
 	spec.RefImages = maxInt64(int64(local.MaxReferenceImages), spec.RefImages)
 	spec.RefVideos = maxInt64(int64(local.MaxReferenceVideos), spec.RefVideos)
 	spec.RefAudios = maxInt64(int64(local.MaxReferenceAudios), spec.RefAudios)

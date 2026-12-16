@@ -229,8 +229,12 @@ type ChannelModel struct {
 	RefVideoSecMax *int `gorm:"column:ref_video_sec_max"`
 	RefAudioMax    *int `gorm:"column:ref_audio_max"`
 	RefAudioSecMax *int `gorm:"column:ref_audio_sec_max"`
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// Qualities is this channel's own tier snapshot from the last sync. The model
+	// row carries the union across all channels; NULL means unknown (predates
+	// the snapshot feature) and matches every tier until the next sync.
+	Qualities datatypes.JSON `gorm:"type:jsonb"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type SiteSetting struct {

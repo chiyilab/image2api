@@ -68,7 +68,12 @@ video {
   --accent-fg: #6d28d9;
 }
 
-html { scrollbar-gutter: stable; }
+html {
+  scrollbar-gutter: stable;
+  /* vivid 31a83d4：禁止整页横向拖动和边缘回弹 */
+  overflow-x: hidden;
+  overscroll-behavior: none;
+}
 
 html.dark {
   --app-bg: #08070f;

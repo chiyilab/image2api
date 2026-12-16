@@ -581,6 +581,30 @@ func channelFitsReferences(c repo.ChannelWithUpstream, req referenceRequirements
 		fitSeconds(req.audioSeconds, c.RefAudioSecMax)
 }
 
+// routeQuality is the tier used to pick channels; text models are not
+// tier-routed (vivid parity).
+func routeQuality(kind, quality string) string {
+	if kind == "text" {
+		return ""
+	}
+	return quality
+}
+
+// filterChannelsForQuality keeps channels offering the tier. Empty tier or an
+// unknown channel snapshot (nil) matches — vivid filterByQuality parity.
+func filterChannelsForQuality(channels []repo.ChannelWithUpstream, quality string) []repo.ChannelWithUpstream {
+	if quality == "" {
+		return channels
+	}
+	out := make([]repo.ChannelWithUpstream, 0, len(channels))
+	for _, c := range channels {
+		if c.Qualities == nil || slices.Contains(c.Qualities, quality) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 func filterChannelsForReferences(channels []repo.ChannelWithUpstream, req referenceRequirements) []repo.ChannelWithUpstream {
 	if !req.any() {
 		return channels
@@ -621,7 +645,8 @@ type genResult struct {
 func (s *V1Service) dispatchGenerate(ctx context.Context, eventID string, modelItem *model.ModelConfig, p generationParams) (*genResult, error) {
 	var channels []repo.ChannelWithUpstream
 	var err error
-	if pin := strings.TrimSpace(p.PinChannelID); pin != "" {
+	pinned := strings.TrimSpace(p.PinChannelID) != ""
+	if pinned {
 		// Admin test pin: single channel, disabled included, no failover.
 		channels, err = s.channels.ChannelsForModelAnyState(ctx, modelItem.ID)
 		if err != nil {
@@ -629,7 +654,7 @@ func (s *V1Service) dispatchGenerate(ctx context.Context, eventID string, modelI
 		}
 		kept := channels[:0]
 		for _, c := range channels {
-			if c.Channel.ID == pin {
+			if c.Channel.ID == strings.TrimSpace(p.PinChannelID) {
 				kept = append(kept, c)
 			}
 		}
@@ -643,10 +668,15 @@ func (s *V1Service) dispatchGenerate(ctx context.Context, eventID string, modelI
 	if len(channels) == 0 {
 		return nil, ErrNoProviderAccount
 	}
+	// vivid 按档位派单：只在提供该档位的渠道中挑选；参考素材仍按渠道快照过滤。
+	// pin 渠道测试属显式指定，跳过路由过滤，以上游真实响应暴露渠道问题。
 	reqs := referenceRequirementsFromBlobs(p.Refs)
-	channels = filterChannelsForReferences(channels, reqs)
+	if !pinned {
+		channels = filterChannelsForQuality(channels, routeQuality(p.Kind, p.Quality))
+		channels = filterChannelsForReferences(channels, reqs)
+	}
 	if len(channels) == 0 {
-		if reqs.any() {
+		if !pinned && reqs.any() {
 			return nil, ErrNoCompatibleChannel
 		}
 		return nil, ErrNoProviderAccount
@@ -1118,13 +1148,15 @@ func (s *V1Service) CreateJob(ctx context.Context, principal *APIPrincipal, in V
 	if err != nil {
 		return nil, err
 	}
-	if len(candidateChannels) == 0 {
+	tierChannels := filterChannelsForQuality(candidateChannels, routeQuality(kind, quality))
+	if reqs := referenceRequirementsFromBlobs(refBlobs); reqs.any() {
+		if len(filterChannelsForReferences(tierChannels, reqs)) == 0 {
+			s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", ErrNoCompatibleChannel.Error())
+			return nil, ErrNoCompatibleChannel
+		}
+	} else if len(tierChannels) == 0 {
 		s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", ErrNoProviderAccount.Error())
 		return nil, ErrNoProviderAccount
-	}
-	if len(filterChannelsForReferences(candidateChannels, referenceRequirementsFromBlobs(refBlobs))) == 0 {
-		s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", ErrNoCompatibleChannel.Error())
-		return nil, ErrNoCompatibleChannel
 	}
 	// The job runs async — acquire the per-user slot now and release it when the
 	// job settles, so the slot survives past this HTTP request.
@@ -1618,12 +1650,6 @@ func (s *V1Service) prepareImage(ctx context.Context, principal *APIPrincipal, i
 	if modelItem.Type != "image" || (!modelItem.Enabled && strings.TrimSpace(in.ChannelID) == "") {
 		return nil, "", "", 0, ErrUnknownModel
 	}
-	// Fail fast before charging if no channel serves this model.
-	if ok, err := s.hasChannelForModel(ctx, modelItem.ID); err != nil {
-		return nil, "", "", 0, err
-	} else if !ok {
-		return nil, "", "", 0, ErrNoProviderAccount
-	}
 	refLimit := 0
 	if modelItem.ImageToImage {
 		refLimit = totalRefLimit(modelItem)
@@ -1654,6 +1680,12 @@ func (s *V1Service) prepareImage(ctx context.Context, principal *APIPrincipal, i
 	if strings.TrimSpace(in.ChannelID) == "" {
 		if !strSliceContains(SellableQualities(modelItem), resolution) {
 			return nil, "", "", 0, fmt.Errorf("%w: quality %q is unpriced or unavailable", ErrUnsupportedParams, resolution)
+		}
+		// Fail fast before charging if no enabled channel offers this tier.
+		if ok, err := s.hasChannelForModel(ctx, modelItem.ID, resolution); err != nil {
+			return nil, "", "", 0, err
+		} else if !ok {
+			return nil, "", "", 0, ErrNoProviderAccount
 		}
 	} else if len(declared) > 0 && !strSliceContains(declared, resolution) {
 		return nil, "", "", 0, fmt.Errorf("%w: quality %q is unavailable", ErrUnsupportedParams, resolution)
@@ -1695,11 +1727,6 @@ func (s *V1Service) prepareVideo(ctx context.Context, principal *APIPrincipal, i
 			return nil, "", "", "", 0, err
 		}
 	}
-	if ok, err := s.hasChannelForModel(ctx, modelItem.ID); err != nil {
-		return nil, "", "", "", 0, err
-	} else if !ok {
-		return nil, "", "", "", 0, ErrNoProviderAccount
-	}
 	refLimit := totalRefLimit(modelItem)
 	if refLimit <= 0 && len(in.ReferenceImages) > 0 {
 		return nil, "", "", "", 0, errors.New("this model does not accept references")
@@ -1733,6 +1760,11 @@ func (s *V1Service) prepareVideo(ctx context.Context, principal *APIPrincipal, i
 		if !strSliceContains(SellableQualities(modelItem), resolution) {
 			return nil, "", "", "", 0, fmt.Errorf("%w: quality %q is unpriced or unavailable", ErrUnsupportedParams, resolution)
 		}
+		if ok, err := s.hasChannelForModel(ctx, modelItem.ID, resolution); err != nil {
+			return nil, "", "", "", 0, err
+		} else if !ok {
+			return nil, "", "", "", 0, ErrNoProviderAccount
+		}
 	} else if len(declared) > 0 && !strSliceContains(declared, resolution) {
 		return nil, "", "", "", 0, fmt.Errorf("%w: quality %q is unavailable", ErrUnsupportedParams, resolution)
 	}
@@ -1747,13 +1779,13 @@ func (s *V1Service) prepareVideo(ctx context.Context, principal *APIPrincipal, i
 }
 
 // hasChannelForModel reports whether at least one enabled channel serves the
-// model — the channel-era replacement for the token-pool precheck.
-func (s *V1Service) hasChannelForModel(ctx context.Context, modelID string) (bool, error) {
+// model at the requested tier — empty tier means any tier (vivid parity).
+func (s *V1Service) hasChannelForModel(ctx context.Context, modelID, quality string) (bool, error) {
 	channels, err := s.channels.ChannelsForModel(ctx, modelID)
 	if err != nil {
 		return false, err
 	}
-	return len(channels) > 0, nil
+	return len(filterChannelsForQuality(channels, quality)) > 0, nil
 }
 
 func (s *V1Service) chargeForModel(ctx context.Context, principal *APIPrincipal, modelItem *model.ModelConfig, kind, resolution, duration string, surcharge float64, charge bool) (float64, error) {

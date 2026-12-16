@@ -99,3 +99,75 @@ func TestReferenceMimeProtocolAllowlist(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterChannelsForQuality(t *testing.T) {
+	mk := func(id string, qualities []string) repo.ChannelWithUpstream {
+		c := repo.ChannelWithUpstream{UpstreamModel: "up"}
+		c.Channel.ID = id
+		c.Qualities = qualities
+		return c
+	}
+	both := mk("a", []string{"1K", "2K"})
+	only1K := mk("b", []string{"1K"})
+	unknown := mk("c", nil)
+	got := filterChannelsForQuality([]repo.ChannelWithUpstream{both, only1K, unknown}, "2K")
+	if len(got) != 2 || got[0].Channel.ID != "a" || got[1].Channel.ID != "c" {
+		t.Fatalf("2K routing = %+v", got)
+	}
+	if got := filterChannelsForQuality([]repo.ChannelWithUpstream{both, only1K}, ""); len(got) != 2 {
+		t.Fatalf("empty tier must not filter, got %d", len(got))
+	}
+	if routeQuality("text", "按次") != "" {
+		t.Fatal("text must not be tier-routed")
+	}
+	if routeQuality("image", "2K") != "2K" {
+		t.Fatal("image quality must route")
+	}
+}
+
+func TestUnionChannelQualities(t *testing.T) {
+	bind := func(qualities ...string) model.ChannelModel {
+		return model.ChannelModel{Qualities: jsonArray(qualities)}
+	}
+	// 并集：上游新增档位出现、删除档位消失；已有顺序保持，新档位追加。
+	got := unionChannelQualities([]string{"1K", "2K"}, []model.ChannelModel{bind("2K", "4K"), bind("2K")})
+	if len(got) != 2 || got[0] != "2K" || got[1] != "4K" {
+		t.Fatalf("union = %v", got)
+	}
+	// 有绑定还没有快照（NULL）时不删除任何已有档位。
+	raw := model.ChannelModel{}
+	got = unionChannelQualities([]string{"1K", "2K"}, []model.ChannelModel{raw, bind("2K")})
+	if len(got) != 2 || got[0] != "1K" || got[1] != "2K" {
+		t.Fatalf("unknown binding must keep existing tiers, got %v", got)
+	}
+}
+
+func TestPruneSyncedTierPrices(t *testing.T) {
+	existing := &model.ModelConfig{
+		Resolutions: jsonArray([]string{"1K", "2K"}),
+		Prices:      datatypes.JSONMap{"1K": 2.0, "2K": 4.0, "old": 9.0},
+		PricesAgent: datatypes.JSONMap{"1K": 1.0, "2K": 3.0},
+	}
+	patch := map[string]any{}
+	// 同步后 1K 被上游移除：1K 与孤儿档 old 的定价都清除，2K 保留。
+	pruned := pruneSyncedTierPrices(patch, existing, []string{"2K"})
+	if pruned != 3 { // prices 1K+old，agent 1K（两张表独立计数）
+		t.Fatalf("pruned = %d", pruned)
+	}
+	prices := patch["prices"].(datatypes.JSONMap)
+	if len(prices) != 1 {
+		t.Fatalf("prices left = %v", prices)
+	}
+	if _, ok := prices["2K"]; !ok {
+		t.Fatalf("2K price must survive: %v", prices)
+	}
+	agent := patch["prices_agent"].(datatypes.JSONMap)
+	if len(agent) != 1 {
+		t.Fatalf("agent prices left = %v", agent)
+	}
+	// 无变化时不写定价键。
+	patch2 := map[string]any{}
+	if n := pruneSyncedTierPrices(patch2, existing, []string{"1K", "2K", "4K"}); n != 1 { // only orphan 'old'
+		t.Fatalf("orphan-only prune = %d", n)
+	}
+}
