@@ -189,7 +189,7 @@ async function onLogout() {
     <!-- ===== Main column ===== -->
     <div class="relative">
 
-      <main :class="['relative z-10 mx-auto max-w-[1400px] pb-24',
+      <main :class="['relative z-10',
                      isHome ? 'pt-0 px-0' : 'px-4 md:px-8 pt-[96px]']">
         <router-view v-slot="{ Component, route: viewRoute }">
           <component :is="Component" v-if="viewRoute.path === '/canvas'" />
