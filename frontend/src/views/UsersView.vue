@@ -432,7 +432,7 @@ async function doRecharge() {
 
     <!-- Add modal -->
     <div v-if="showAdd"
-         class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
+         class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center p-4 overflow-y-auto"
          @click.self="showAdd = false">
       <div class="card !shadow-2xl my-12 w-full max-w-md">
         <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
@@ -480,7 +480,7 @@ async function doRecharge() {
 
     <!-- Edit modal -->
     <div v-if="editing"
-         class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
+         class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center p-4 overflow-y-auto"
          @click.self="editing = null">
       <div class="card !shadow-2xl my-12 w-full max-w-md">
         <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
@@ -532,7 +532,7 @@ async function doRecharge() {
 
     <!-- Recharge modal -->
     <div v-if="recharging"
-         class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
+         class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center p-4 overflow-y-auto"
          @click.self="recharging = null">
       <div class="card !shadow-2xl my-12 w-full max-w-sm">
         <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
@@ -661,7 +661,7 @@ async function doRecharge() {
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.3);
   transition: transform 0.18s ease;
 }
-.sw-on { background: #18181b; box-shadow: inset 0 0 0 1px #18181b; }
+.sw-on { background: #7c3aed; box-shadow: inset 0 0 0 1px #7c3aed; }
 .sw-on .sw-thumb { transform: translateX(calc(2.25rem - 1.3rem)); }
 
 /* --- numbered pagination buttons */

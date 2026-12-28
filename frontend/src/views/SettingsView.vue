@@ -442,8 +442,8 @@ async function recharge() {
   background: var(--surface-2); color: var(--fg-faint);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
-.ck-today { color: var(--fg-2); box-shadow: inset 0 0 0 1.5px rgb(24 24 27 / 0.4); }
-.ck-lit { background: #18181b; color: #fff; box-shadow: none; }
+.ck-today { color: var(--accent-fg); box-shadow: inset 0 0 0 1.5px rgb(124 58 237 / 0.45); }
+.ck-lit { background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #fff; box-shadow: 0 4px 12px -4px rgb(124 58 237 / 0.45); }
 
 /* Recharge amount / method buttons */
 .amt {

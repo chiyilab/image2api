@@ -15,14 +15,15 @@ const gShine = `vshine-${uid}`
 
 <template>
   <svg :width="size" :height="size" viewBox="0 0 48 48" fill="none"
-       xmlns="http://www.w3.org/2000/svg" class="shrink-0">
+       xmlns="http://www.w3.org/2000/svg" class="shrink-0" style="filter: drop-shadow(0 4px 10px rgb(124 58 237 / 0.26))">
     <defs>
       <linearGradient :id="gBg" x1="8" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#3f3f46" />
-        <stop offset="1" stop-color="#18181b" />
+        <stop stop-color="#8b5cf6" />
+        <stop offset="0.55" stop-color="#7c3aed" />
+        <stop offset="1" stop-color="#5b21b6" />
       </linearGradient>
       <linearGradient :id="gShine" x1="24" y1="3" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#fff" stop-opacity="0.14" />
+        <stop stop-color="#fff" stop-opacity="0.24" />
         <stop offset="0.9" stop-color="#fff" stop-opacity="0" />
       </linearGradient>
     </defs>
@@ -38,6 +39,6 @@ const gShine = `vshine-${uid}`
     <path d="M35.5 9 Q36.2 13.8 41 14.5 Q36.2 15.2 35.5 20 Q34.8 15.2 30 14.5 Q34.8 13.8 35.5 9 Z"
           fill="#fff" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" opacity="0.92" />
     <!-- warm dot -->
-    <circle cx="36" cy="36" r="2.6" fill="#fb923c" />
+    <circle cx="36" cy="36" r="2.6" fill="#e9d5ff" />
   </svg>
 </template>

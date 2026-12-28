@@ -92,26 +92,33 @@ onMounted(loadModels)
 <template>
   <section class="space-y-4">
     <div class="page-head">
-      <h2 class="page-title">模型管理</h2>
-      <button @click="loadModels" class="refresh-btn" title="刷新" aria-label="刷新"><Icon name="refresh" :size="18" /></button>
+      <div>
+        <h2 class="page-title">模型管理</h2>
+        <p class="page-sub">模型档位定价、参考能力与渠道并集概览，上下架实时生效</p>
+      </div>
+      <div class="page-actions"><button @click="loadModels" class="refresh-btn" title="刷新" aria-label="刷新"><Icon name="refresh" :size="18" /></button></div>
     </div>
-    <!-- KPI strip — same shape as LogsView / InvitesAdminView -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <div class="card p-4">
-        <div class="text-[11px] uppercase tracking-wider text-[color:var(--fg-3)]">总数</div>
-        <div class="text-2xl font-semibold mt-1 tabular-nums">{{ stats.total }}</div>
+    <!-- KPI strip -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="m-kpi-ic"><Icon name="models" :size="18" /></span>
+        <div><div class="text-[12px] font-medium text-[var(--fg-3)]">模型总数</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ stats.total }}</div></div>
       </div>
-      <div class="card p-4">
-        <div class="text-[11px] uppercase tracking-wider text-[color:var(--fg-3)]">图像</div>
-        <div class="text-2xl font-semibold mt-1 tabular-nums">{{ stats.image }}</div>
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="m-kpi-ic"><Icon name="image" :size="18" /></span>
+        <div><div class="text-[12px] font-medium text-[var(--fg-3)]">图像模型</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ stats.image }}</div></div>
       </div>
-      <div class="card p-4">
-        <div class="text-[11px] uppercase tracking-wider text-[color:var(--fg-3)]">视频</div>
-        <div class="text-2xl font-semibold mt-1 tabular-nums">{{ stats.video }}</div>
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="m-kpi-ic"><Icon name="spark" :size="18" /></span>
+        <div><div class="text-[12px] font-medium text-[var(--fg-3)]">视频模型</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ stats.video }}</div></div>
       </div>
-      <div class="card p-4">
-        <div class="text-[11px] uppercase tracking-wider text-[color:var(--fg-3)]">上架</div>
-        <div class="text-2xl font-semibold mt-1 tabular-nums">{{ stats.sellable }}<span class="text-white/35 text-lg ml-1">/ {{ stats.total }}</span></div>
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="m-kpi-ic m-kpi-ic--green"><Icon name="check" :size="18" /></span>
+        <div><div class="text-[12px] font-medium text-[var(--fg-3)]">已上架</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ stats.sellable }}<span class="text-[13px] font-semibold text-[var(--fg-3)] ml-1.5">/ {{ stats.total }}</span></div></div>
       </div>
     </div>
 
@@ -247,34 +254,39 @@ onMounted(loadModels)
 </template>
 
 <style scoped>
-/* --- type tag (vivid 同款：图像蓝底 / 视频墨底) */
+.m-kpi-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, rgb(139 92 246 / 0.14), rgb(124 58 237 / 0.08)); color: #7c3aed; box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.14); flex-shrink: 0; }
+.m-kpi-ic--green { background: rgb(16 185 129 / 0.1); color: #059669; box-shadow: inset 0 0 0 1px rgb(16 185 129 / 0.2); }
+
+/* --- type tag：图像品牌紫 / 视频天空蓝 / 文本中性墨 --- */
 .kind-tag {
-  display: inline-flex; padding: 3px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 700; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
 }
-.kind-image { background: rgb(14 165 233 / 0.12); color: rgb(2 132 199); }
-.kind-video { background: rgb(24 24 27 / 0.1); color: rgb(24 24 27); }
+.kind-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.85; }
+.kind-image { background: rgb(124 58 237 / 0.1); color: #6d28d9; box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.14); }
+.kind-video { background: rgb(14 165 233 / 0.1); color: #0284c7; box-shadow: inset 0 0 0 1px rgb(14 165 233 / 0.16); }
 
 /* --- pricing chip: 档位 + 普通价(绿) + 代理价(琥珀) --- */
 .p-chip {
   display: inline-flex; align-items: baseline; gap: 6px;
-  padding: 3px 9px; border-radius: 8px;
+  height: 24px; padding: 0 9px; border-radius: 7px; align-items: center;
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--hairline);
   font-size: 12px; white-space: nowrap;
 }
 .p-chip b { color: var(--fg); font-weight: 600; }
 .p-chip em { font-style: normal; font-weight: 700; color: rgb(5 150 105); font-variant-numeric: tabular-nums; }
-.p-chip em.ag { color: rgb(180 83 9); font-weight: 600; }
+.p-chip em.ag { color: rgb(180 83 9); font-weight: 600; margin-left: 1px; padding-left: 6px; box-shadow: inset 1px 0 0 rgb(24 24 27 / 0.08); }
 .p-chip em.ag::before { content: '代理 '; font-size: 10px; font-weight: 500; opacity: 0.75; }
 
 /* --- config tags: uniform neutral mono chips (时长 / 分辨率 / 参考 / 比例) --- */
 .cfg-tag {
   display: inline-flex; align-items: center;
-  padding: 2px 8px; border-radius: 6px;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  font-size: 11px; font-weight: 600; color: var(--fg-2);
+  height: 23px; padding: 0 7px; border-radius: 6px;
+  background: #fafafb;
+  box-shadow: inset 0 0 0 1px rgb(24 24 27 / 0.07);
+  font-size: 11px; font-weight: 500; color: var(--fg-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: nowrap;
 }
@@ -302,12 +314,12 @@ onMounted(loadModels)
 .listing-switch.blocked { opacity: 0.45; cursor: not-allowed; }
 .listing-switch:not(.blocked):hover { box-shadow: inset 0 0 0 1px rgb(24 24 27 / 0.24); }
 .block-tip { font-size: 10px; font-weight: 700; color: #b45309; white-space: nowrap; }
-.kind-text { background: rgb(139 92 246 / 0.13); color: rgb(109 40 217); }
+.kind-text { background: rgb(24 24 27 / 0.07); color: #27272a; }
 
 /* --- compact square icon button for the actions column --- */
 .act {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 1.9rem; height: 1.9rem; border-radius: 0.6rem;
+  width: 2rem; height: 2rem; border-radius: 9px;
   color: var(--fg-3); background: var(--surface-solid);
   box-shadow: inset 0 0 0 1px var(--hairline);
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;

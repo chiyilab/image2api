@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { api, jsonBody } from '../api'
 import { fmtTs, fmtDate } from '../utils/format'
 import Icon from '../components/Icon.vue'
@@ -13,6 +13,19 @@ const warn = ref('')          // 保存后自动同步的非致命告警
 const okMsg = ref('')         // 同步模型成功提示
 const balances = ref(new Map()) // 渠道 id → 上游余额；单独拉取，不阻塞列表
 const balancesLoading = ref(false)
+const query = ref('')
+const channelStats = computed(() => {
+  const list = channels.value
+  const active = list.filter((c) => c.enabled).length
+  const running = list.reduce((n, c) => n + (c.running_count || 0), 0)
+  const okTotal = list.reduce((n, c) => n + (c.success_total || 0), 0)
+  return { total: list.length, active, running, okTotal }
+})
+const filteredChannels = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return channels.value
+  return channels.value.filter((c) => (c.name || '').toLowerCase().includes(q) || (c.id || '').toLowerCase().includes(q) || (c.base_url || '').toLowerCase().includes(q))
+})
 
 // create/edit form
 const form = ref(null)
@@ -130,7 +143,7 @@ async function doImport() {
   const dup = specs.value.find((s) => picked.value.has(s.id) && s.alias && s.alias === s.id)
   if (dup) { fetchErr.value = `${dup.id}的别名与上游模型名相同，别名只在需要改名时设置，同名请留空`; return }
   const models = specs.value.filter((s) => picked.value.has(s.id))
-    .map((s) => { const { bound, ...rest } = s; return rest })
+    .map((s) => { const { bound, specChanged, ...rest } = s; return rest })
   importing.value = true
   fetchErr.value = ''
   try {
@@ -155,8 +168,8 @@ function specText(s) {
   }
   const refs = []
   if (s.refImages > 0) refs.push(`图片${s.refImages}`)
-  if (s.refVideos > 0) refs.push(`视频${s.refVideos}${s.refVideoSeconds > 0 ? `≤${s.refVideoSeconds}s` : ''}`)
-  if (s.refAudios > 0) refs.push(`音频${s.refAudios}${s.refAudioSeconds > 0 ? `≤${s.refAudioSeconds}s` : ''}`)
+  if (s.refVideos > 0) refs.push(`视频${s.refVideos}`)
+  if (s.refAudios > 0) refs.push(`音频${s.refAudios}`)
   if (refs.length) parts.push(`参考 ${refs.join('+')}`)
   return parts.join(' · ') || '-'
 }
@@ -173,10 +186,45 @@ onMounted(load)
       </div>
       <div class="page-actions">
         <button @click="load" class="refresh-btn" title="刷新" aria-label="刷新"><Icon name="refresh" :size="18" /></button>
+        <button @click="openAdd" class="btn-primary h-[38px] px-4"><Icon name="plus" class="w-4 h-4" /> 添加渠道</button>
       </div>
     </div>
 
-    <div class="page-bar"><button @click="openAdd" class="btn-primary"><Icon name="plus" class="w-4 h-4" /> 添加渠道</button></div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="ch-kpi-ic"><Icon name="plug" :size="18" /></span>
+        <div class="min-w-0">
+          <div class="text-[12px] font-medium text-[var(--fg-3)]">渠道总数</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ channelStats.total }}</div>
+        </div>
+      </div>
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="ch-kpi-ic ch-kpi-ic--green"><Icon name="check" :size="18" /></span>
+        <div class="min-w-0">
+          <div class="text-[12px] font-medium text-[var(--fg-3)]">已启用渠道</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ channelStats.active }}<span class="text-[13px] font-semibold text-[var(--fg-3)] ml-1.5">/ {{ channelStats.total }}</span></div>
+        </div>
+      </div>
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="ch-kpi-ic"><Icon name="spark" :size="18" /></span>
+        <div class="min-w-0">
+          <div class="text-[12px] font-medium text-[var(--fg-3)]">运行中任务</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ channelStats.running }}</div>
+        </div>
+      </div>
+      <div class="card p-4 flex items-center gap-3.5">
+        <span class="ch-kpi-ic"><Icon name="overview" :size="18" /></span>
+        <div class="min-w-0">
+          <div class="text-[12px] font-medium text-[var(--fg-3)]">累计成功调用</div>
+          <div class="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--fg)] mt-0.5">{{ channelStats.okTotal.toLocaleString() }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card toolbar">
+      <input v-model="query" type="search" class="field flex-1 max-w-[360px]" placeholder="搜索渠道名称 / ID / 地址…" />
+      <span class="ml-auto text-xs text-[var(--fg-3)] tabular-nums">显示 {{ filteredChannels.length }} / {{ channels.length }} 个渠道</span>
+    </div>
 
     <p v-if="err" class="text-xs text-rose-600">{{ err }}</p>
     <p v-if="warn" class="text-xs text-amber-600">{{ warn }}</p>
@@ -201,7 +249,7 @@ onMounted(load)
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in channels" :key="c.id">
+            <tr v-for="c in filteredChannels" :key="c.id">
               <td>
                 <div class="font-medium text-white/85">{{ c.name }}</div>
                 <div class="text-[11px] text-white/35 font-mono">{{ c.id }}</div>
@@ -217,8 +265,8 @@ onMounted(load)
                 <template v-else>{{ balances.get(c.id) == null ? '-' : balances.get(c.id).toLocaleString() }}</template>
               </td>
               <td>
-                <button @click="toggle(c)" class="inline-flex items-center gap-1.5 text-xs"
-                        :class="c.enabled ? 'text-emerald-600' : 'text-white/40'">
+                <button @click="toggle(c)" class="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-2.5 py-1 transition-colors"
+                        :class="c.enabled ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/16' : 'bg-black/5 text-neutral-400 hover:text-neutral-600'">
                   <span class="w-1.5 h-1.5 rounded-full" :class="c.enabled ? 'bg-emerald-500' : 'bg-white/25'"></span>
                   {{ c.enabled ? '启用' : '停用' }}
                 </button>
@@ -231,10 +279,10 @@ onMounted(load)
               </td>
             </tr>
             <tr v-if="loading"><td colspan="11"><div class="empty"><span class="empty-text">正在加载渠道…</span></div></td></tr>
-            <tr v-else-if="!channels.length"><td colspan="11"><div class="empty">
+            <tr v-else-if="!filteredChannels.length"><td colspan="11"><div class="empty">
               <span class="empty-ico"><Icon name="plug" class="w-6 h-6" /></span>
-              <span class="empty-text">还没有渠道</span>
-              <span class="empty-sub">点上方「添加渠道」接入上游实例</span>
+              <span class="empty-text">{{ channels.length ? '没有匹配的渠道' : '还没有渠道' }}</span>
+              <span class="empty-sub">{{ channels.length ? '换个关键词试试' : '点右上角「添加渠道」接入上游实例' }}</span>
             </div></td></tr>
           </tbody>
         </table>
@@ -242,7 +290,7 @@ onMounted(load)
     </div>
 
     <!-- 添加 / 编辑渠道 -->
-    <div v-if="form" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4" @click.self="form = null">
+    <div v-if="form" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4" @click.self="form = null">
       <div class="card !shadow-2xl my-12 w-full max-w-lg">
         <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
           <h2 class="text-sm font-semibold">{{ form.id ? '编辑渠道' : '添加渠道' }}</h2>
@@ -292,7 +340,7 @@ onMounted(load)
     </div>
 
     <!-- 同步上游模型：开关选择 + 别名，批量导入 -->
-    <div v-if="fetchTarget" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4" @click.self="fetchTarget = null">
+    <div v-if="fetchTarget" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4" @click.self="fetchTarget = null">
       <div class="card !shadow-2xl my-12 w-full max-w-2xl">
         <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
           <h2 class="text-sm font-semibold">同步上游模型 · {{ fetchTarget.name || fetchTarget.base_url }}</h2>
@@ -319,7 +367,10 @@ onMounted(load)
                       <span class="sw-thumb"></span>
                     </button>
                   </div>
-                  <div class="pl-[18px] text-[11px] text-white/50">{{ specText(s) }}</div>
+                  <div class="pl-[18px] text-[11px] text-white/50">
+                    {{ specText(s) }}
+                    <span v-if="s.specChanged" class="ml-1.5 text-violet-300">规格有更新</span>
+                  </div>
                   <div class="pl-[18px]" @click.stop>
                     <input v-model.trim="s.alias" type="text" maxlength="64" :disabled="!picked.has(s.id)"
                            class="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-dashed border-white/15 text-xs text-white/80
@@ -353,12 +404,14 @@ onMounted(load)
 .lbl { display: block; font-size: 0.72rem; font-weight: 500; color: var(--fg-3); margin-bottom: 0.4rem; }
 
 .op { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 7px; margin-left: 4px; border-radius: 8px; background: var(--surface-solid); color: var(--fg-3); box-shadow: inset 0 0 0 1px var(--hairline); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
-.op:hover { background: var(--surface-2); color: var(--fg); box-shadow: inset 0 0 0 1px rgb(24 24 27 / 0.14); }
+.op:hover { background: var(--accent-soft); color: var(--accent-fg); box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.28); }
+.ch-kpi-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, rgb(139 92 246 / 0.14), rgb(124 58 237 / 0.08)); color: #7c3aed; box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.14); flex-shrink: 0; }
+.ch-kpi-ic--green { background: rgb(16 185 129 / 0.1); color: #059669; box-shadow: inset 0 0 0 1px rgb(16 185 129 / 0.2); }
 .op.danger:hover { background: rgb(244 63 94 / 0.08); color: #dc2626; box-shadow: inset 0 0 0 1px rgb(244 63 94 / 0.28); }
 
 /* iOS-style switch for 模型开关 in the sync modal */
 .sw { position: relative; width: 2rem; height: 1.15rem; border-radius: 9999px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--hairline); transition: background 0.18s ease; flex-shrink: 0; }
 .sw-thumb { position: absolute; top: 2px; left: 2px; width: calc(1.15rem - 4px); height: calc(1.15rem - 4px); border-radius: 9999px; background: var(--surface-solid); box-shadow: 0 1px 2px rgb(15 23 42 / 0.3); transition: transform 0.18s ease; }
-.sw-on { background: #18181b; box-shadow: inset 0 0 0 1px #18181b; }
+.sw-on { background: #7c3aed; box-shadow: inset 0 0 0 1px #7c3aed; }
 .sw-on .sw-thumb { transform: translateX(calc(2rem - 1.15rem)); }
 </style>

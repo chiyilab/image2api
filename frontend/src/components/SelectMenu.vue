@@ -76,11 +76,11 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocClick))
             :aria-expanded="open"
             :disabled="disabled"
             class="field flex items-center justify-between gap-2 text-left !py-0 disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="[compact ? 'h-9 !text-[13px] font-semibold min-w-[7.5rem]' : 'h-10', mono ? 'font-mono' : '', selected ? '' : 'text-[color:var(--fg-faint)]']">
+            :class="[compact ? 'h-9 !text-[13px] font-semibold min-w-[7.5rem]' : 'h-10', mono ? 'font-mono' : '', selected ? '' : 'text-[color:var(--fg-faint)]', open ? '!border-[#7c3aed] shadow-[0_0_0_3.5px_var(--accent-ring)]' : '']">
       <span class="truncate">{{ label }}</span>
       <Icon name="chevron"
             class="w-4 h-4 shrink-0 text-[color:var(--fg-3)] transition-transform duration-200"
-            :class="open ? 'rotate-180' : ''" />
+            :class="open ? 'rotate-180 !text-[#7c3aed]' : ''" />
     </button>
 
     <!-- panel -->
@@ -92,18 +92,18 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocClick))
       leave-from-class="opacity-100 translate-y-0"
       leave-to-class="opacity-0 -translate-y-1">
       <div v-if="open" ref="panel"
-           class="absolute z-30 w-full min-w-[9rem] max-h-64 overflow-auto rounded-xl border border-[rgb(24_24_27/0.08)]
-                  bg-white p-1.5 shadow-[0_2px_6px_rgb(24_24_27/0.05),0_20px_40px_-12px_rgb(24_24_27/0.22)]"
+           class="absolute z-30 w-full min-w-[9rem] max-h-64 overflow-auto rounded-2xl border border-[rgb(24_24_27/0.09)]
+                  bg-white p-1.5 shadow-[0_4px_12px_rgb(24_24_27/0.05),0_24px_48px_-16px_rgb(24_24_27/0.22)]"
            :class="up ? 'bottom-full mb-2' : 'mt-2'">
         <button v-for="(o, i) in options" :key="o.value" type="button"
                 :data-idx="i" @click="pick(o)" @mouseenter="active = i"
-                class="w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors"
+                class="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors"
                 :class="[
                   mono ? 'font-mono' : '',
-                  i === active ? 'bg-[#f4f4f5] text-[#18181b]' : 'text-[color:var(--fg-2)]',
+                  i === active ? 'bg-[#f5f3ff] text-[#6d28d9]' : (o.value === modelValue ? 'text-[#6d28d9] font-semibold' : 'text-[color:var(--fg-2)]'),
                 ]">
           <span class="truncate">{{ o.label }}</span>
-          <Icon v-if="o.value === modelValue" name="check" class="w-4 h-4 shrink-0 text-[#18181b]" />
+          <Icon v-if="o.value === modelValue" name="check" class="w-4 h-4 shrink-0 text-[#7c3aed]" />
         </button>
         <div v-if="!options.length" class="px-3 py-2 text-xs text-[color:var(--fg-3)]">无选项</div>
       </div>

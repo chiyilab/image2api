@@ -68,7 +68,7 @@ async function onLogout() {
 </script>
 
 <template>
-  <div class="theme-x min-h-screen bg-[var(--app-bg)] text-[color:var(--fg-2)] selection:bg-orange-500/30"
+  <div class="theme-x min-h-screen bg-[var(--app-bg)] text-[color:var(--fg-2)] selection:bg-violet-500/20"
        :class="{ 'home-bg': isHome }">
     <!-- ===== Top bar：悬浮胶囊，滚动展开为通栏 ===== -->
     <header class="top-nav fixed top-0 inset-x-0 z-40" :class="{ scrolled }">
@@ -192,11 +192,11 @@ async function onLogout() {
   width: min(1200px, calc(100% - 40px));
   padding: 0 14px 0 20px;
   border-radius: 999px;
-  background: var(--menu-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.7);
-  backdrop-filter: blur(20px) saturate(1.7);
-  border: 1px solid var(--ink-soft);
-  box-shadow: 0 8px 30px -14px rgb(15 23 42 / 0.18);
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  backdrop-filter: blur(22px) saturate(1.8);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 20px 44px -22px rgba(76, 29, 149, 0.24), inset 0 1px 0 #fff;
   transition: width 0.25s ease, border-radius 0.25s ease, border-color 0.25s ease,
     box-shadow 0.25s ease, background 0.25s ease;
 }
@@ -223,9 +223,9 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
 }
 
 .top-link {
-  padding: 0.55rem 1.1rem;
+  padding: 0.48rem 1rem;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--fg-2);
   background: transparent;
@@ -235,11 +235,12 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
 }
 .top-link:active { transform: scale(0.95); }
 .top-link:hover { color: var(--fg); background: var(--hover); }
-.home-bg .top-link.on { color: var(--accent-fg); background: var(--accent-soft); }
+.home-bg .top-link.on { color: #6d28d9; background: rgba(124, 58, 237, 0.1); box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.1); }
 .top-link.on {
-  color: var(--accent-fg);
+  color: #6d28d9;
   font-weight: 700;
-  background: var(--accent-soft);
+  background: rgba(124, 58, 237, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.1);
 }
 
 .brand-spark {
@@ -291,15 +292,15 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
 .round-btn:hover { color: var(--fg); background: var(--hover); border-color: rgb(24 24 27 / 0.4); box-shadow: 0 4px 14px rgb(24 24 27 / 0.16); transform: translateY(-1px); }
 /* 首页整页淡紫渐变底（铺满整个页面高度） */
 .home-bg {
-  background: #fafaf8 !important;
+  background: #f8f8fb !important;
 }
 /* 游客登录入口：vivid 同款渐变胶囊 */
 .login-pill {
   display: inline-flex; align-items: center;
   padding: 8px 18px; border: none; border-radius: 999px;
-  background: #18181b;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   color: #fff; font-family: inherit; font-size: 13px; font-weight: 700;
-  cursor: pointer; box-shadow: 0 8px 20px -8px rgba(9, 9, 11, 0.5);
+  cursor: pointer; box-shadow: 0 8px 20px -8px rgba(124, 58, 237, 0.55), inset 0 1px 0 rgba(255,255,255,0.2);
   transition: transform 0.15s ease, filter 0.2s ease;
 }
 .login-pill:hover { transform: translateY(-1px); filter: brightness(1.08); }
@@ -359,7 +360,7 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #18181b;
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
   color: #fff;
   font-size: 13px;
   font-weight: 800;
@@ -407,14 +408,15 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
   margin: 0 0 0.35rem;
   padding: 0.7rem 0.8rem;
   border-radius: 0.75rem;
-  background: #f4f4f5;
+  background: #f5f3ff;
+  border: 1px solid rgb(124 58 237 / 0.12);
   text-decoration: none;
   transition: background 0.15s ease;
 }
-.menu-balance:hover { background: #ececee; }
+.menu-balance:hover { background: #ede9fe; }
 .mb-label { font-size: 12px; font-weight: 600; color: var(--fg-3); }
 .mb-val { font-size: 20px; font-weight: 800; color: var(--fg); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.mb-go { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--fg-2); }
+.mb-go { margin-left: auto; font-size: 12px; font-weight: 700; color: #7c3aed; }
 .menu-item {
   display: flex;
   align-items: center;

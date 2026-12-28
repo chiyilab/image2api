@@ -303,25 +303,21 @@ const refKindsLabel = computed(() => {
 // 模型没填 = 0,不再兜底成 3。
 const maxVideos = computed(() => (maxVideosRaw.value === null ? (isSeedanceModel.value ? 3 : 0) : maxVideosRaw.value))
 const maxAudios = computed(() => (maxAudiosRaw.value === null ? (isSeedanceModel.value ? 3 : 0) : maxAudiosRaw.value))
-// 参考视频/音频累计秒数上限（渠道导入的能力规格 max_video_seconds /
-// max_audio_seconds）。服务端同样校验，这里只是提交前先拦一下。
+// 参考视频/音频累计秒数随本次输出时长收缩（vivid 协议：选 5s 生成则参考总计最多 5s）。
+// 服务端同样校验，这里只是提交前先拦一下。
 function videoRefDurationError() {
   if (mode.value !== 'video') return ''
-  const videoLimit = Number(familyPreset.value?.max_video_seconds) || 0
-  if (videoLimit > 0) {
-    const vTotal = refImages.value
-      .filter((r) => r.fileType === 'video')
-      .reduce((n, v) => n + (v.duration || 0), 0)
-    if (vTotal > videoLimit) return `视频参考总时长 ${vTotal.toFixed(1)} 秒，最多 ${videoLimit} 秒`
-  }
-  const audioLimit = Number(familyPreset.value?.max_audio_seconds) || 0
-  if (audioLimit > 0) {
-    const aTotal = refImages.value
-      .filter((r) => r.fileType === 'audio')
-      .reduce((n, a) => n + (a.duration || 0), 0)
-    if (aTotal > audioLimit)
-      return `音频参考总时长 ${aTotal.toFixed(1)} 秒，最多 ${audioLimit} 秒`
-  }
+  const rawLimit = durIsRange.value ? Number(secs.value) : parseFloat(duration.value)
+  if (!(rawLimit > 0)) return ''
+  const limit = Math.round(rawLimit * 1000) / 1000
+  const vTotal = refImages.value
+    .filter((r) => r.fileType === 'video')
+    .reduce((n, v) => n + (v.duration || 0), 0)
+  if (vTotal - limit > 1e-6) return `视频参考总时长 ${vTotal.toFixed(1)} 秒，最多 ${limit} 秒`
+  const aTotal = refImages.value
+    .filter((r) => r.fileType === 'audio')
+    .reduce((n, a) => n + (a.duration || 0), 0)
+  if (aTotal - limit > 1e-6) return `音频参考总时长 ${aTotal.toFixed(1)} 秒，最多 ${limit} 秒`
   return ''
 }
 
@@ -880,7 +876,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="theme-text studio-shell relative grid lg:grid-cols-[400px_minmax(0,1fr)] gap-7 xl:gap-8">
+  <section class="theme-text studio-shell relative grid lg:grid-cols-[392px_minmax(0,1fr)] gap-6 xl:gap-7">
     <!-- LEFT: controls — never locked. 生成 fires an independent task each click,
          so several generations can run at once (concurrent). -->
     <div class="studio-panel card relative p-5 md:p-6 space-y-4 lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100vh-7.5rem)] lg:flex-col self-start overflow-hidden">
@@ -912,7 +908,7 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <div class="studio-controls space-y-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+      <div class="studio-controls space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
         <!-- model -->
         <div>
           <label class="studio-label">模型</label>
@@ -978,10 +974,14 @@ onUnmounted(() => {
 
         <!-- 连续时长（range 规格）滑杆 -->
         <div v-if="durIsRange && secsRange">
-          <label class="studio-label">时长 <span class="text-slate-400 font-normal tabular-nums">{{ secs }}s</span></label>
-          <input type="range" v-model.number="secs" :min="secsRange.min" :max="secsRange.max" step="1"
-                 class="w-full accent-violet-500 h-2 rounded-lg appearance-none bg-slate-200 cursor-pointer" />
-          <div class="flex justify-between text-[10px] text-slate-400 mt-0.5"><span>{{ secsRange.min }}s</span><span>{{ secsRange.max }}s</span></div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="studio-label !mb-0" for="dur-range-input">时长</label>
+            <span class="dur-value">{{ secs }}<span class="text-[11px] font-semibold opacity-75 ml-0.5">秒</span></span>
+          </div>
+          <input id="dur-range-input" type="range" v-model.number="secs" :min="secsRange.min" :max="secsRange.max" step="1"
+                 class="dur-slider" :style="{ '--pct': ((secs - secsRange.min) / Math.max(1, secsRange.max - secsRange.min)) * 100 + '%' }"
+                 :aria-valuetext="secs + '秒'" />
+          <div class="flex justify-between text-[11px] text-[var(--fg-3)] tabular-nums mt-1.5"><span>{{ secsRange.min }}s</span><span>{{ secsRange.max }}s</span></div>
         </div>
         <div v-if="mode === 'video' && durations.length > 0 && !durIsRange">
           <label class="studio-label">时长</label>
@@ -1097,8 +1097,27 @@ onUnmounted(() => {
          大图点击仍开 Lightbox,小图 hover 保留下载/参考/删除操作。 -->
     <div class="min-w-0">
       <template v-if="displayItems.length">
+        <div class="stage-bar">
+          <div class="flex items-center gap-2.5">
+            <span class="stage-bar-dot"></span>
+            <span class="stage-bar-title">作品预览</span>
+            <span class="stage-count tabular-nums">{{ focusIdx + 1 }} / {{ displayItems.length }}</span>
+          </div>
+          <div v-if="focused && focused.status === 'done' && focused.url" class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="stage-act" @click="copyPrompt(focused)" title="复制提示词">
+              <Icon name="copy" class="w-3.5 h-3.5" /> 提示词
+            </button>
+            <a :href="focused.url" :download="(focused.url || '').split('/').pop()" class="stage-act" title="下载">
+              <Icon name="download" class="w-3.5 h-3.5" /> 下载
+            </a>
+            <button v-if="focused.kind !== 'video'" type="button" class="stage-act" @click="lightbox = focused" title="放大查看">
+              <Icon name="image" class="w-3.5 h-3.5" /> 放大
+            </button>
+          </div>
+        </div>
+
         <!-- 大图预览区:黑底 contain,各种比例不裁切 -->
-        <div class="group/stage stage-frame relative rounded-[28px] overflow-hidden bg-[#05040b] aspect-video">
+        <div class="group/stage stage-frame relative rounded-[24px] overflow-hidden bg-[#08060f] aspect-video">
           <template v-if="focused">
             <!-- done: image / video -->
             <template v-if="focused.status === 'done' && focused.url">
@@ -1135,7 +1154,7 @@ onUnmounted(() => {
             <template v-if="focused.status === 'done' && focused.url">
               <div class="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none z-[2]"></div>
               <div class="absolute inset-x-0 bottom-0 p-4 z-[2] pointer-events-none">
-                <div class="text-[13px] leading-snug font-medium text-[#fafafa] line-clamp-2 [text-shadow:0_1px_4px_rgb(0_0_0/0.55)]"
+                <div class="text-[13.5px] leading-snug font-semibold text-[#fafafa] line-clamp-2 [text-shadow:0_1px_4px_rgb(0_0_0/0.55)]"
                      :class="focused.prompt ? 'pointer-events-auto cursor-pointer' : ''"
                      :title="focused.prompt ? '点击复制提示词' : ''"
                      @click.stop="copyPrompt(focused)">{{ focused.prompt }}</div>
@@ -1162,10 +1181,10 @@ onUnmounted(() => {
         </div>
 
         <!-- 缩略图条:固定 5 个一屏,无滚动条,焦点高亮 -->
-        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5 mt-4">
+        <div class="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-5 px-0.5">
           <div v-for="(item, i) in displayItems" :key="item.id" @click="focusIdx = i"
-               class="thumb-card group relative min-w-0 aspect-square rounded-2xl overflow-hidden bg-slate-100 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
-               :class="i === focusIdx ? 'thumb-on opacity-100' : 'opacity-65 hover:opacity-100'">
+               class="thumb-card group relative min-w-0 aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+               :class="i === focusIdx ? 'thumb-on opacity-100' : 'opacity-60 hover:opacity-100'">
             <template v-if="item.status === 'done' && item.url">
               <div v-if="item.kind === 'video' && !thumbFail[item.id]"
                    :style="{ backgroundImage: `url(${item.url}.thumb.jpg)` }"
@@ -1212,7 +1231,7 @@ onUnmounted(() => {
             </div>
           </div>
           <div v-for="n in Math.max(0, 5 - displayItems.length)" :key="'empty-thumb-' + n" aria-hidden="true"
-               class="thumb-empty hidden sm:grid aspect-square rounded-2xl place-items-center">
+               class="thumb-empty hidden sm:grid aspect-[4/3] rounded-xl place-items-center">
             <Icon name="image" class="w-4 h-4" />
           </div>
         </div>
@@ -1376,7 +1395,7 @@ onUnmounted(() => {
   box-shadow: 0 0 0 4px rgb(124 58 237 / 0.09);
 }
 .prompt-input {
-  min-height: 98px;
+  min-height: 76px;
   border: 0 !important;
   border-radius: 14px !important;
   background: linear-gradient(180deg, #fff, #fcfcff) !important;
@@ -1400,6 +1419,51 @@ onUnmounted(() => {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 5px 12px -8px rgb(76 29 149 / 0.24);
 }
 .studio-chip:active { transform: translateY(0) scale(0.98); }
+
+.dur-value {
+  display: inline-flex;
+  align-items: baseline;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-fg);
+  background: var(--accent-soft);
+  border: 1px solid rgb(124 58 237 / 0.16);
+  font-variant-numeric: tabular-nums;
+}
+.dur-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b5cf6, #7c3aed) 0 / var(--pct, 0%) 100% no-repeat, #e9e9ee;
+  box-shadow: inset 0 1px 2px rgb(24 24 27 / 0.08);
+  cursor: pointer;
+  display: block;
+}
+.dur-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #7c3aed;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgb(124 58 237 / 0.45), 0 0 0 1px rgb(124 58 237 / 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.dur-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #7c3aed;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgb(124 58 237 / 0.45), 0 0 0 1px rgb(124 58 237 / 0.25);
+}
+.dur-slider:hover::-webkit-slider-thumb { transform: scale(1.08); }
+.dur-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
 .chip-on {
   border-color: transparent !important;
   box-shadow: 0 6px 16px -6px rgb(124 58 237 / 0.58), inset 0 1px 0 rgb(255 255 255 / 0.2) !important;
@@ -1611,4 +1675,111 @@ onUnmounted(() => {
 .pg-cap { color: #fff !important; }
 .pg-cap.cursor-pointer:hover { color: rgb(255 255 255 / 0.75) !important; }
 .pg-cap-sub { color: rgb(255 255 255 / 0.62) !important; }
+
+/* v3 控制台与画廊舞台精修 */
+.studio-panel.card {
+  border-radius: 20px;
+  background: #fff;
+  border-color: rgb(24 24 27 / 0.08);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 24px 48px -32px rgb(76 29 149 / 0.22);
+}
+.studio-panel.card::before { display: none; }
+.studio-panel.card::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 24px; right: 24px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #8b5cf6, #7c3aed, #6d28d9);
+}
+.studio-head { padding-bottom: 14px; border-bottom-color: rgb(24 24 27 / 0.07); }
+.studio-mark { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+.studio-label { color: #52525b; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; margin-bottom: 8px; }
+
+.studio-chip {
+  border-radius: 10px !important;
+  color: #52525b;
+  background: #f6f6f8;
+  border: 1px solid rgb(24 24 27 / 0.065);
+  box-shadow: none;
+}
+.studio-chip:hover {
+  color: #18181b;
+  background: #fff;
+  border-color: rgb(124 58 237 / 0.36);
+  transform: none;
+  box-shadow: 0 0 0 3px rgb(124 58 237 / 0.06);
+}
+.chip-on {
+  box-shadow: 0 6px 16px -6px rgb(124 58 237 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.22) !important;
+}
+.prompt-shell { background: rgb(124 58 237 / 0.16); border-radius: 15px; }
+.prompt-shell:focus-within {
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+  box-shadow: 0 0 0 4px rgb(124 58 237 / 0.1);
+}
+.prompt-input { background: #fcfcfd !important; }
+
+.generate-btn {
+  min-height: 52px !important;
+  border-radius: 14px !important;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 16px 30px -12px rgb(124 58 237 / 0.65), 0 4px 10px -4px rgb(124 58 237 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.26);
+}
+.generate-cost {
+  background: rgb(255 255 255 / 0.19);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  font-weight: 700;
+  padding: 4px 10px;
+}
+
+.stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 0 2px;
+}
+.stage-bar-title { font-size: 14px; font-weight: 800; color: var(--fg); letter-spacing: -0.01em; }
+.stage-bar-dot { width: 8px; height: 8px; border-radius: 50%; background: #7c3aed; box-shadow: 0 0 0 3px rgb(124 58 237 / 0.14); margin-right: -3px; }
+.stage-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-3);
+  background: #fff;
+  border: 1px solid rgb(24 24 27 / 0.08);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.stage-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: #fff;
+  border: 1px solid rgb(24 24 27 / 0.09);
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04);
+  transition: color .15s ease, border-color .15s ease, background .15s ease;
+}
+.stage-act:hover { color: #6d28d9; border-color: rgb(124 58 237 / 0.35); background: #faf8ff; }
+
+.stage-frame {
+  box-shadow:
+    0 0 0 5px #ffffff,
+    0 0 0 6px rgb(24 24 27 / 0.08),
+    0 32px 70px -30px rgb(76 29 149 / 0.34),
+    0 12px 28px -18px rgb(24 24 27 / 0.2);
+}
+.stage-frame::before { display: none; }
+
 </style>

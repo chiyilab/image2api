@@ -162,7 +162,7 @@ onUnmounted(() => clearInterval(timer))
     <!-- ===== KPI 带：一张卡四列 ===== -->
     <div class="panel kpis">
       <div class="kpi">
-        <div class="kpi-label">今日生成</div>
+        <div class="flex items-center justify-between"><div class="kpi-label">今日生成</div><span class="kpi-ico"><Icon name="spark" :size="14" /></span></div>
         <div class="kpi-num">{{ fmtInt(today.total) }}</div>
         <div class="kpi-meta">
           <span class="ok">{{ today.success }} 成功</span>
@@ -172,7 +172,7 @@ onUnmounted(() => clearInterval(timer))
         <div class="kpi-foot">消耗 {{ fmtCredits(today.spent) }} 积分 · {{ fmtInt(todayDau) }} 人活跃</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">近 24 小时</div>
+        <div class="flex items-center justify-between"><div class="kpi-label">近 24 小时</div><span class="kpi-ico"><Icon name="spark" :size="14" /></span></div>
         <div class="kpi-num">
           {{ fmtInt(day.total) }}
           <span v-if="dayDelta.pct != null" class="delta" :class="'delta--' + dayDelta.dir">
@@ -187,7 +187,7 @@ onUnmounted(() => clearInterval(timer))
         <div class="kpi-foot">Web {{ day.web }} · API {{ day.api }} · 图 {{ day.image }} · 视 {{ day.video }}</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">累计生成</div>
+        <div class="flex items-center justify-between"><div class="kpi-label">累计生成</div><span class="kpi-ico"><Icon name="spark" :size="14" /></span></div>
         <div class="kpi-num">{{ fmtInt(lifetime.total || 0) }}</div>
         <div class="kpi-meta">
           <span class="ok">{{ lifetime.success || 0 }} 成功</span>
@@ -196,7 +196,7 @@ onUnmounted(() => clearInterval(timer))
         <div class="kpi-foot">API {{ lifetime.api || 0 }} · 图 {{ lifetime.image || 0 }} · 视 {{ lifetime.video || 0 }}</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">平均耗时 · 24h</div>
+        <div class="flex items-center justify-between"><div class="kpi-label">平均耗时 · 24h</div><span class="kpi-ico"><Icon name="spark" :size="14" /></span></div>
         <div class="kpi-num">{{ fmtMs(avg24hMs) }}</div>
         <div class="kpi-meta"><span class="mute">产物存储 {{ fmtSize(stats.generated_size_bytes || 0) }}</span></div>
         <div class="kpi-foot">{{ fmtInt(stats.generated_count) }} 个文件</div>
@@ -375,13 +375,13 @@ onUnmounted(() => clearInterval(timer))
 .ov-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .ov-bar--sub { margin-top: 8px; align-items: center; }
 .ov-bar__right { display: flex; align-items: center; gap: 10px; }
-.ov-title { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; color: var(--fg); }
+.ov-title { font-size: 25px; font-weight: 800; letter-spacing: -0.03em; color: var(--fg); }
 .ov-title--sm { font-size: 16px; }
-.ov-sub { margin-top: 2px; font-size: 12px; color: var(--fg-3); }
+.ov-sub { margin-top: 5px; font-size: 13px; color: var(--fg-3); }
 .ov-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgb(24 24 27 / 0.12); background: var(--surface-solid); font-size: 13px; font-weight: 600; color: var(--fg); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .ov-btn:hover { border-color: rgb(24 24 27 / 0.3); box-shadow: 0 4px 12px rgb(24 24 27 / 0.08); }
 
-.panel { background: var(--surface-solid); border: 1px solid rgb(24 24 27 / 0.07); border-radius: 18px; box-shadow: 0 1px 2px rgb(24 24 27 / 0.03), 0 10px 28px -16px rgb(24 24 27 / 0.12); }
+.panel { background: var(--surface-solid); border: 1px solid rgb(24 24 27 / 0.07); border-radius: 18px; box-shadow: 0 1px 2px rgb(24 24 27 / 0.03), 0 12px 32px -22px rgb(24 24 27 / 0.16), inset 0 1px 0 #fff; }
 .panel-h { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 0; }
 .panel-h h3 { font-size: 14px; font-weight: 800; color: var(--fg); letter-spacing: -0.01em; }
 .more { font-size: 12px; font-weight: 600; color: var(--fg-3); text-decoration: none; }
@@ -395,18 +395,20 @@ onUnmounted(() => clearInterval(timer))
 .dot--healthy { background: #22c55e; } .dot--warning { background: #f59e0b; } .dot--down { background: #ef4444; }
 
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); }
-.kpi { padding: 22px 24px; }
+.kpi { padding: 20px 24px 22px; }
 .kpi + .kpi { border-left: 1px solid rgb(24 24 27 / 0.07); }
-.kpi-label { font-size: 12px; font-weight: 700; color: var(--fg-3); letter-spacing: .02em; }
-.kpi-num { margin-top: 10px; font-size: 34px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--fg); font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
+.kpi-label { font-size: 12.5px; font-weight: 700; color: var(--fg-3); letter-spacing: .01em; }
+.kpi-ico { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--accent-fg); background: var(--accent-soft); margin-top: -6px; }
+.kpi-num { margin-top: 12px; font-size: 34px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--fg); font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
 .kpi-meta { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; font-weight: 700; }
 .kpi-foot { margin-top: 8px; font-size: 11.5px; color: var(--fg-3); }
 .delta { font-size: 12px; font-weight: 700; }
 .delta--up { color: #15803d; } .delta--down { color: #dc2626; } .delta--flat { color: var(--fg-3); }
 
 .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.chip { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface-solid); border: 1px solid rgb(24 24 27 / 0.07); border-radius: 16px; }
-.chip-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-fg); flex-shrink: 0; }
+.chip { display: flex; align-items: center; gap: 13px; padding: 15px 18px; background: var(--surface-solid); border: 1px solid rgb(24 24 27 / 0.07); border-radius: 16px; box-shadow: 0 8px 24px -20px rgb(24 24 27 / 0.18); transition: border-color .15s ease; }
+.chip:hover { border-color: rgb(124 58 237 / 0.24); }
+.chip-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #fff; box-shadow: 0 6px 14px -6px rgb(124 58 237 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.25); flex-shrink: 0; }
 .chip-num { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; color: var(--fg); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .chip-num small { font-size: 13px; font-weight: 600; color: var(--fg-3); }
 .chip-label { margin-top: 3px; font-size: 11.5px; color: var(--fg-3); }
@@ -417,13 +419,13 @@ onUnmounted(() => clearInterval(timer))
 .legend { display: flex; align-items: center; gap: 14px; font-size: 11.5px; color: var(--fg-3); }
 .legend span { display: flex; align-items: center; gap: 5px; }
 .sw { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
-.sw--ink { background: var(--accent); } .sw--soft { background: #d4d4d8; }
+.sw--ink { background: #7c3aed; } .sw--soft { background: #ddd6fe; }
 .trend { padding: 18px 20px 16px; display: flex; flex-direction: column; height: calc(100% - 44px); min-height: 220px; }
 .trend-bars { flex: 1; display: flex; align-items: flex-end; gap: 4px; min-height: 150px; }
 .tb { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 4px 4px 0 0; overflow: visible; }
-.tb-i { background: var(--accent); border-radius: 3px 3px 0 0; } .tb-v { background: #d4d4d8; }
+.tb-i { background: linear-gradient(180deg, #8b5cf6, #7c3aed); border-radius: 3px 3px 0 0; } .tb-v { background: #ddd6fe; }
 .tb-0 { flex: 1; background: #f1f1f3; border-radius: 3px 3px 0 0; }
-.tb:hover .tb-i { background: #3f3f46; }
+.tb:hover .tb-i { background: #6d28d9; }
 .tip { display: none; position: absolute; top: -34px; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 5; background: #18181b; color: #fff; font-size: 10.5px; padding: 4px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
 .tb:hover .tip { display: block; }
 .trend-x { display: flex; justify-content: space-between; margin-top: 8px; font-size: 10.5px; color: var(--fg-3); }
@@ -447,7 +449,7 @@ onUnmounted(() => clearInterval(timer))
 
 .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: #f0f0f2; }
 .seg button { padding: 5px 14px; border: 0; border-radius: 999px; background: transparent; font-size: 12px; font-weight: 700; color: var(--fg-3); cursor: pointer; transition: all .15s; }
-.seg button.on { background: var(--surface-solid); color: var(--fg); box-shadow: 0 1px 3px rgb(24 24 27 / 0.12); }
+.seg button.on { background: var(--surface-solid); color: var(--accent-fg); box-shadow: 0 1px 4px rgb(124 58 237 / 0.14); }
 
 .bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 13px; color: var(--fg); }
 .bar-top > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -253,7 +253,7 @@ onMounted(refresh)
     <!-- ======= form modal ======= -->
     <transition name="fade">
       <div v-if="editing"
-           class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4"
+           class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4"
            @click.self="closeForm">
         <div class="card w-full max-w-2xl !shadow-2xl my-auto">
           <div class="px-5 py-3 border-b border-[color:var(--hairline)] flex items-center justify-between">

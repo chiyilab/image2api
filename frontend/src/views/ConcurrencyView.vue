@@ -105,7 +105,7 @@ onMounted(load)
     </div>
 
     <!-- add / edit modal -->
-    <div v-if="editing" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto" @click.self="editing = null">
+    <div v-if="editing" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center p-4 overflow-y-auto" @click.self="editing = null">
       <div class="card !shadow-2xl my-12 w-full max-w-sm">
         <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
           <h2 class="text-sm font-semibold">{{ editing.id ? '编辑分组' : '新增分组' }}</h2>
