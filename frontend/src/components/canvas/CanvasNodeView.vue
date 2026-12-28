@@ -4,6 +4,7 @@
 // 性能:contain 隔离布局;图片 lazy + async 解码 + 缩略图。
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { generatedUrl, loadImageBlob, thumbUrl } from '../../api'
+import Icon from '../Icon.vue'
 
 const props = defineProps({
   node: { type: Object, required: true },
@@ -156,8 +157,8 @@ defineExpose({ startEdit, commitNote })
     <!-- 右下角缩放手柄 + 悬浮工具条:仅选中时显示,舞台接管 resize 手势 -->
     <span v-if="selected && node.type !== 'gen'" class="cv-size" data-resize />
     <div v-if="node.type !== 'gen'" class="cv-tools" @dblclick.stop @pointerdown.stop>
-      <button v-if="node.type === 'image'" title="添加为参考图" @click.stop="emit('node-action', { type: 'ref' })">＋</button>
-      <button class="cv-tools__del" title="删除" @click.stop="emit('node-action', { type: 'delete' })">✕</button>
+      <button v-if="node.type === 'image'" title="添加为参考图" @click.stop="emit('node-action', { type: 'ref' })"><Icon name="plus" :size="13" /></button>
+      <button class="cv-tools__del" title="删除" @click.stop="emit('node-action', { type: 'delete' })"><Icon name="close" :size="13" /></button>
     </div>
     <div class="cv-node__clip">
     <!-- 图片节点 -->
@@ -223,25 +224,28 @@ defineExpose({ startEdit, commitNote })
 <style scoped>
 .cv-node {
   position: absolute;
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1px solid rgb(24 24 27 / 0.08);
   contain: layout style;
   user-select: none;
   touch-action: none;
   cursor: grab;
-  background: var(--surface-solid);
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.05), 0 8px 24px -8px rgb(24 24 27 / 0.12);
-  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(24 24 27 / 0.04), 0 16px 36px -16px rgb(24 24 27 / 0.2);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.cv-node:hover {
+  box-shadow: 0 4px 12px rgb(24 24 27 / 0.05), 0 22px 44px -16px rgb(76 29 149 / 0.22);
 }
 .cv-node__clip {
   position: absolute;
   inset: 0;
-  border-radius: 13px;
+  border-radius: 17px;
   overflow: hidden;
 }
 .cv-node.is-selected {
-  border-color: #18181b;
-  box-shadow: 0 0 0 2px #18181b, 0 14px 34px -10px rgb(24 24 27 / 0.3);
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3.5px rgb(124 58 237 / 0.24), 0 20px 44px -14px rgb(124 58 237 / 0.34);
 }
 .cv-node:active {
   cursor: grabbing;
@@ -252,7 +256,7 @@ defineExpose({ startEdit, commitNote })
   height: 100%;
   object-fit: cover;
   display: block;
-  background: var(--surface-2);
+  background: #f4f4f6;
 }
 .cv-node__missing small { display: block; margin-top: 4px; font-weight: 500; opacity: 0.7; }
 .cv-node__missing {
@@ -262,10 +266,10 @@ defineExpose({ startEdit, commitNote })
   text-align: center;
   display: grid;
   place-items: center;
-  color: var(--fg-3);
+  color: #71717a;
   font-size: 13px;
   font-weight: 600;
-  background: var(--surface-2);
+  background: #f6f6f8;
 }
 
 .cv-node__cap {
@@ -273,28 +277,39 @@ defineExpose({ startEdit, commitNote })
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 36px 14px 12px;
-  font-size: 32px;
-  font-weight: 600;
+  padding: 44px 16px 14px;
+  font-size: 24px;
+  font-weight: 550;
   line-height: 1.4;
   color: #fff;
   text-shadow: 0 1px 4px rgb(0 0 0 / 0.65);
-  background: linear-gradient(to top, rgb(0 0 0 / 0.66), transparent);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.68), transparent);
   pointer-events: none;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
 
-/* 笔记 = 白色卡片 */
+/* 笔记 = 淡紫便签 + 顶部品牌紫细条 */
 .cv-node--note {
-  background: var(--surface-solid);
-  border-color: rgb(24 24 27 / 0.1);
+  background: linear-gradient(180deg, #fdfbff 0%, #f5f0ff 100%);
+  border-color: rgb(124 58 237 / 0.22);
   cursor: text;
 }
+.cv-node--note::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #8b5cf6, #7c3aed, #6d28d9);
+  z-index: 2;
+  pointer-events: none;
+}
 html.dark .cv-node--note {
-  background: rgb(250 204 21 / 0.14);
-  border-color: rgb(250 204 21 / 0.35);
+  background: linear-gradient(180deg, #241b38 0%, #1c152e 100%);
+  border-color: rgb(167 139 250 / 0.32);
 }
 .cv-node--note:not(.is-editing) {
   cursor: grab;
@@ -302,10 +317,10 @@ html.dark .cv-node--note {
 .cv-node__note {
   width: 100%;
   height: 100%;
-  padding: 12px 14px;
-  font-size: 32px;
-  line-height: 1.35;
-  color: #27272a;
+  padding: 20px 20px 16px;
+  font-size: 30px;
+  line-height: 1.38;
+  color: #241b3a;
   outline: none;
   white-space: pre-wrap;
   word-break: break-word;
@@ -318,14 +333,15 @@ html.dark .cv-node--note {
 }
 
 .cv-node--gen {
-  border-style: dashed;
-  color: var(--fg-2);
+  border: 1.5px dashed rgb(124 58 237 / 0.4);
+  background: #fbfaff;
+  color: #6d28d9;
   font-size: 13px;
   font-weight: 600;
 }
 .cv-node--gen.is-failed {
-  border-color: #e5484d;
-  color: #e5484d;
+  border-color: #fca5a5;
+  color: #dc2626;
 }
 /* 生成占位内容:居中排布 + 微光扫过 */
 .cv-node__gen {
@@ -337,15 +353,15 @@ html.dark .cv-node--note {
   justify-content: center;
   gap: 10px;
   background:
-    radial-gradient(130% 130% at 15% 0%, rgb(24 24 27 / 0.14), transparent 55%),
-    radial-gradient(130% 130% at 85% 100%, rgb(24 24 27 / 0.12), transparent 55%),
-    var(--surface);
+    radial-gradient(130% 130% at 15% 0%, rgb(139 92 246 / 0.14), transparent 55%),
+    radial-gradient(130% 130% at 85% 100%, rgb(124 58 237 / 0.1), transparent 55%),
+    #fcfbff;
 }
 .cv-node__gen::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.18) 50%, transparent 62%);
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.7) 50%, transparent 62%);
   background-size: 260% 100%;
   background-position: 260% 0;
   animation: cv-gen-shine 2.4s linear infinite;
@@ -353,29 +369,30 @@ html.dark .cv-node--note {
 }
 .is-failed .cv-node__gen {
   background:
-    radial-gradient(130% 130% at 15% 0%, rgb(229 72 77 / 0.1), transparent 55%),
-    var(--surface);
+    radial-gradient(130% 130% at 15% 0%, rgb(229 72 77 / 0.08), transparent 55%),
+    #fffafa;
 }
 .is-failed .cv-node__gen::after {
   display: none;
 }
 .cv-node__genlabel {
   letter-spacing: 2px;
+  color: #6d28d9;
 }
 .cv-node__gensub {
   font-size: 11px;
   font-weight: 500;
-  color: var(--fg-faint);
+  color: #8b7aa8;
 }
 .cv-node__spin {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 3px solid rgb(24 24 27 / 0.2);
-  border-top-color: var(--m-orange);
-  border-right-color: var(--m-orange-2);
+  border: 3px solid rgb(124 58 237 / 0.16);
+  border-top-color: #7c3aed;
+  border-right-color: #a78bfa;
   animation: cv-spin 0.9s linear infinite;
-  filter: drop-shadow(0 0 10px var(--accent-glow));
+  filter: drop-shadow(0 0 10px rgb(124 58 237 / 0.3));
 }
 @keyframes cv-spin {
   to { transform: rotate(360deg); }
@@ -413,20 +430,20 @@ html.dark .cv-node--note {
 .cv-port:focus-visible { opacity: 1; }
 .cv-port::after {
   content: '';
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: var(--surface-solid);
-  border: 2px solid #18181b;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  background: #fff;
+  border: 2.5px solid #7c3aed;
+  box-shadow: 0 2px 8px rgb(124 58 237 / 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 .cv-port:hover::after, .cv-port:focus-visible::after, .cv-port.is-active::after {
-  transform: scale(1.3);
-  box-shadow: 0 0 0 4px rgb(24 24 27 / 0.25), 0 2px 10px var(--accent-glow);
+  transform: scale(1.28);
+  box-shadow: 0 0 0 5px rgb(124 58 237 / 0.18), 0 2px 10px rgb(124 58 237 / 0.35);
 }
-.cv-port.is-active::after { background: var(--m-orange); }
-.cv-port:focus-visible { outline: 2px solid var(--m-orange); outline-offset: -2px; border-radius: 50%; }
+.cv-port.is-active::after { background: #7c3aed; }
+.cv-port:focus-visible { outline: 2px solid #7c3aed; outline-offset: -2px; border-radius: 50%; }
 .cv-port--top { top: -17px; left: 50%; transform: translateX(-50%); }
 .cv-port--right { right: -17px; top: 50%; transform: translateY(-50%); }
 .cv-port--bottom { bottom: -17px; left: 50%; transform: translateX(-50%); }
@@ -435,13 +452,14 @@ html.dark .cv-node--note {
 /* 右下角缩放方块(节点 contain:paint,只能放内侧) */
 .cv-size {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 15px;
-  height: 15px;
-  border-radius: 4px;
-  background: var(--surface-solid);
-  border: 1px solid var(--ink);
+  right: 5px;
+  bottom: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: #fff;
+  border: 1.5px solid #7c3aed;
+  box-shadow: 0 2px 6px rgb(124 58 237 / 0.25);
   cursor: nwse-resize;
   z-index: 3;
 }
@@ -449,10 +467,10 @@ html.dark .cv-node--note {
 /* 悬浮工具条:鼠标放上节点就显示(选中时常显),贴节点内上缘 */
 .cv-tools {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   display: flex;
-  gap: 4px;
+  gap: 5px;
   z-index: 4;
   opacity: 0;
   pointer-events: none;
@@ -465,31 +483,31 @@ html.dark .cv-node--note {
   pointer-events: auto;
 }
 .cv-tools button {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  border: 1px solid var(--glass-border);
-  background: var(--menu-bg);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgb(24 24 27 / 0.08);
+  background: rgb(255 255 255 / 0.95);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-  color: var(--fg);
-  font-size: 12px;
-  line-height: 1;
+  color: #3f3f46;
   cursor: pointer;
-  box-shadow: var(--glass-shadow);
+  box-shadow: 0 2px 8px rgb(24 24 27 / 0.08);
   display: grid;
   place-items: center;
   padding: 0;
-  transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 .cv-tools button:hover {
-  transform: translateY(-1px);
-  background: var(--hover);
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: rgb(124 58 237 / 0.3);
 }
 .cv-tools__del {
-  color: #e5484d;
+  color: #dc2626 !important;
 }
 .cv-tools__del:hover {
-  background: rgb(229 72 77 / 0.14) !important;
+  background: #fef2f2 !important;
+  border-color: rgb(220 38 38 / 0.28) !important;
 }
 </style>

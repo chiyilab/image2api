@@ -232,6 +232,11 @@ async function boot() {
   } finally {
     loading.value = false
   }
+  // 窄屏直接沿用桌面保存的横向视口会看不到主体节点:结束加载态后居中内容
+  if (!loadError.value && window.innerWidth < 860 && doc.nodes.length) {
+    await nextTick()
+    stage.value?.fitToContent?.(1.2)
+  }
 }
 
 // ---- 自动保存 ----
@@ -859,7 +864,7 @@ function onKeydown(e) {
   } else if (e.key === '-') {
     stage.value?.zoomStep(-1)
   } else if (e.key === '0') {
-    stage.value?.setViewport({ x: 0, y: 0, scale: DEFAULT_SCALE })
+    stage.value?.setViewport({ x: 160, y: 120, scale: DEFAULT_SCALE })
   } else if (e.key === '1') {
     stage.value?.fitToContent?.()
   }
@@ -906,7 +911,7 @@ onBeforeRouteLeave(async () => {
 })
 
 const saveLabel = computed(() => ({
-  saved: '', dirty: '', saving: '', error: '保存失败,重试中',
+  saved: '已自动保存', dirty: '待保存', saving: '保存中…', error: '保存失败,重试中',
 }[saveState.value] || ''))
 </script>
 
@@ -918,7 +923,7 @@ const saveLabel = computed(() => ({
     <!-- 悬浮岛：左上画布切换 / 右上撤销缩放 -->
     <div class="cv-top">
       <div class="cv-island cv-top__left">
-        <button class="cv-btn cv-btn--ghost" title="返回" @click="$router.push('/user')"><Icon name="arrow" :size="15" style="transform: rotate(180deg)" /></button>
+        <button class="cv-btn cv-btn--ghost" title="返回画图台" aria-label="返回画图台" @click="$router.push('/user')"><Icon name="back" :size="16" /></button>
         <span class="cv-sep" />
         <SelectMenu
           class="cv-dd cv-dd--canvas"
@@ -927,30 +932,23 @@ const saveLabel = computed(() => ({
           placeholder="选择画布"
           @update:model-value="switchCanvas"
         />
-        <button class="cv-btn cv-btn--ghost" title="重命名" @click="renameCanvas">✎</button>
-        <button class="cv-btn cv-btn--ghost" title="新建画布" @click="newCanvas"><Icon name="plus" :size="15" /></button>
-        <button class="cv-btn cv-btn--ghost cv-btn--danger" title="删除画布" @click="deleteCanvas"><Icon name="trash" :size="15" /></button>
+        <button class="cv-btn cv-btn--ghost" title="重命名画布" aria-label="重命名画布" @click="renameCanvas"><Icon name="edit" :size="14" /></button>
+        <button class="cv-btn cv-btn--ghost" title="新建画布" aria-label="新建画布" @click="newCanvas"><Icon name="plus" :size="15" /></button>
+        <button class="cv-btn cv-btn--ghost cv-btn--danger" title="删除画布" aria-label="删除画布" @click="deleteCanvas"><Icon name="trash" :size="14" /></button>
         <span v-if="saveLabel" class="cv-save" :data-state="saveState">{{ saveLabel }}</span>
       </div>
 
       <div class="cv-island cv-top__right">
-        <button class="cv-btn cv-btn--ghost" :disabled="!undoCount" title="撤销 (Ctrl+Z)" @click="undo">↩</button>
-        <button class="cv-btn cv-btn--ghost" :disabled="!redoCount" title="重做 (Ctrl+Shift+Z)" @click="redo">↪</button>
+        <button class="cv-btn cv-btn--ghost" :disabled="!undoCount" title="撤销 (Ctrl+Z)" aria-label="撤销" @click="undo"><Icon name="undo" :size="15" /></button>
+        <button class="cv-btn cv-btn--ghost" :disabled="!redoCount" title="重做 (Ctrl+Shift+Z)" aria-label="重做" @click="redo"><Icon name="redo" :size="15" /></button>
         <span class="cv-sep" />
-        <button class="cv-btn cv-btn--ghost" title="缩小 10%" @click="stage?.zoomStep(-1)">−</button>
+        <button class="cv-btn cv-btn--ghost" title="缩小 10%" aria-label="缩小" @click="stage?.zoomStep(-1)"><Icon name="minus" :size="15" /></button>
         <span class="cv-zoom">{{ scalePct }}%</span>
-        <button class="cv-btn cv-btn--ghost" title="放大 10%" @click="stage?.zoomStep(1)"><Icon name="plus" :size="15" /></button>
+        <button class="cv-btn cv-btn--ghost" title="放大 10%" aria-label="放大" @click="stage?.zoomStep(1)"><Icon name="plus" :size="15" /></button>
         <span class="cv-sep" />
-        <button class="cv-btn cv-btn--ghost" title="重置视图 (0)" @click="stage?.setViewport({ x: 0, y: 0, scale: DEFAULT_SCALE })">⌂</button>
-        <button class="cv-btn cv-btn--ghost" title="适应内容 (1)" @click="stage?.fitToContent?.()">⤢</button>
+        <button class="cv-btn cv-btn--ghost" title="重置视图 (0)" aria-label="重置视图" @click="stage?.setViewport({ x: 160, y: 120, scale: DEFAULT_SCALE })"><Icon name="focus" :size="15" /></button>
+        <button class="cv-btn cv-btn--ghost" title="适应内容 (1)" aria-label="适应内容" @click="stage?.fitToContent?.()"><Icon name="maximize" :size="15" /></button>
       </div>
-    </div>
-
-    <!-- 左侧工具坞 -->
-    <div class="cv-tools">
-      <button class="cv-tool" title="添加笔记" @click="addNote"><Icon name="plus" :size="18" /><span>笔记</span></button>
-      <button class="cv-tool" title="从图片库添加" @click="openPicker"><Icon name="image" :size="18" /><span>图片库</span></button>
-      <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFilePicked">
     </div>
 
     <!-- 舞台 + 生成面板 -->
@@ -961,14 +959,22 @@ const saveLabel = computed(() => ({
         @dragleave="dropHover = false"
         @drop.prevent="onDrop"
       >
+      <div class="cv-docktools">
+        <button class="cv-tool" title="添加笔记" @click="addNote"><span class="cv-tool__ic"><Icon name="note" :size="16" /></span><span class="cv-tool__tx">笔记</span></button>
+        <button class="cv-tool" title="从图片库添加" @click="openPicker"><span class="cv-tool__ic"><Icon name="image" :size="16" /></span><span class="cv-tool__tx">图片库</span></button>
+        <button class="cv-tool" title="上传本地图片" @click="fileInput?.click()"><span class="cv-tool__ic"><Icon name="upload" :size="16" /></span><span class="cv-tool__tx">上传</span></button>
+        <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFilePicked">
+      </div>
+
         <div v-if="dropHover" class="cv-drop">松开把图片放进画布</div>
         <div v-if="loading" class="cv-loading">加载中…</div>
         <div v-else-if="loadError" class="cv-error">{{ loadError }} <button class="cv-btn" @click="boot">重试</button></div>
         <CanvasStage
-          v-else
+          v-show="!loading && !loadError"
           ref="stage"
           :nodes="doc.nodes"
           :edges="doc.edges"
+          :initial-viewport="doc.viewport"
           @selection="onSelection"
           @move-end="onMoveEnd"
           @link-create="onLinkCreate"
@@ -983,31 +989,36 @@ const saveLabel = computed(() => ({
         <!-- 底部居中的生成输入框(参考 vividai.run 的大输入框) -->
         <div class="cv-dock">
           <div class="cv-composer">
-            <div v-if="maxRefs > 0" class="cv-composer__refs">
-              <div v-for="(r, i) in refImages" :key="i" class="cv-refthumb">
-                <img v-if="!r.fileType || r.fileType === 'image'" :src="r.dataUrl" :alt="r.name">
-                <span v-else class="cv-refthumb__media">{{ r.fileType === 'video' ? '🎬' : '🔊' }}</span>
-                <button type="button" class="cv-refthumb__x" title="移除" @click="removeRef(i)">✕</button>
-              </div>
-              <button
-                v-if="refImages.length < maxRefs"
-                type="button"
-                class="cv-refadd"
-                :title="supportsMediaRefs ? '上传参考图/视频/音频' : '上传参考图'"
-                @click="refInput?.click()"
-              >
-                <span class="cv-refadd__icon">＋</span>
-                <span>参考图</span>
-                <span class="cv-refadd__n">{{ refImages.length }}/{{ maxRefs }}</span>
-              </button>
-              <input ref="refInput" type="file" :accept="refFileAccept" multiple hidden @change="onRefPicked">
+            <div class="cv-composer__head">
+              <span class="cv-composer__title"><Icon name="spark" :size="13" /> 画布生成</span>
+              <span class="cv-composer__hint">双击空白加笔记 · 拖入图片到画布</span>
             </div>
-            <textarea
-              v-model="gen.prompt"
-              class="cv-composer__ta"
-              rows="3"
-              placeholder="描述你要生成的画面…(留空则使用选中的笔记)"
-            />
+            <div class="cv-composer__main">
+              <div v-if="maxRefs > 0" class="cv-composer__refs">
+                <div v-for="(r, i) in refImages" :key="i" class="cv-refthumb">
+                  <img v-if="!r.fileType || r.fileType === 'image'" :src="r.dataUrl" :alt="r.name">
+                  <span v-else class="cv-refthumb__media">{{ r.fileType === 'video' ? '🎬' : '🔊' }}</span>
+                  <button type="button" class="cv-refthumb__x" title="移除" @click="removeRef(i)">✕</button>
+                </div>
+                <button
+                  v-if="refImages.length < maxRefs"
+                  type="button"
+                  class="cv-refadd"
+                  :title="supportsMediaRefs ? '上传参考图/视频/音频' : '上传参考图'"
+                  @click="refInput?.click()"
+                >
+                  <Icon name="image" :size="17" />
+                  <span class="cv-refadd__n">{{ refImages.length }}/{{ maxRefs }}</span>
+                </button>
+                <input ref="refInput" type="file" :accept="refFileAccept" multiple hidden @change="onRefPicked">
+              </div>
+              <textarea
+                v-model="gen.prompt"
+                class="cv-composer__ta"
+                rows="2"
+                placeholder="描述你要生成的画面…(留空则使用选中的笔记)"
+              />
+            </div>
             <div class="cv-composer__bar">
               <SelectMenu v-model="gen.kind" class="cv-dd" :options="kindOptions" up />
               <SelectMenu
@@ -1050,7 +1061,8 @@ const saveLabel = computed(() => ({
                 ⚠ 还没有可用的{{ gen.kind === 'video' ? '视频' : '图像' }}模型
               </div>
               <button class="cv-gen" :disabled="genBusy || !model" @click="generate">
-                {{ genBusy ? '生成中…' : '生成' }}
+                <Icon v-if="!genBusy" name="spark" :size="14" />
+                <span>{{ genBusy ? '生成中…' : '生成' }}</span>
               </button>
             </div>
           </div>
@@ -1058,6 +1070,8 @@ const saveLabel = computed(() => ({
         </div>
       </div>
     </div>
+
+    <div class="cv-keys">滚轮缩放 · 空格/拖拽平移 · 双击空白加笔记</div>
 
     <!-- 图片预览(带鉴权 blob,不再依赖 cookie) -->
     <div v-if="previewSrc" class="cv-lightbox" @click="previewSrc = ''">
@@ -1069,8 +1083,8 @@ const saveLabel = computed(() => ({
     <div v-if="pickerOpen" class="cv-picker" @click.self="!uploadBusy && (pickerOpen = false)">
       <div class="cv-picker__box">
         <div class="cv-picker__head">
-          <span>图片库(点击插入画布)</span>
-          <button class="cv-btn" :disabled="uploadBusy" title="上传中,请稍候" @click="pickerOpen = false">✕</button>
+          <span>图片库 <small>点击作品即可插入画布</small></span>
+          <button class="cv-btn cv-btn--ghost" :disabled="uploadBusy" title="关闭" aria-label="关闭图片库" @click="pickerOpen = false"><Icon name="close" :size="15" /></button>
         </div>
         <div v-if="pickerLoading" class="cv-loading">加载中…</div>
         <div v-else class="cv-picker__grid">
@@ -1081,7 +1095,7 @@ const saveLabel = computed(() => ({
             title="上传本地图片"
             @click="fileInput?.click()"
           >
-            <span class="cv-picker__up-icon">⤒</span>
+            <span class="cv-picker__up-icon"><Icon name="upload" :size="20" /></span>
             <span>{{ uploadBusy ? '上传中…' : '上传图片' }}</span>
           </button>
           <img
@@ -1099,87 +1113,72 @@ const saveLabel = computed(() => ({
 </template>
 
 <style scoped>
-/* ===== 画布:玻璃拟态全屏工作台(随站点明暗主题走变量) ===== */
+/* ===== 无限画布:浅紫白点阵 + 悬浮玻璃工具岛 + 底部生成指挥台 ===== */
+.cv-page {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: #f5f4f9;
+  font-family: inherit;
+}
+
+/* 通用按钮 */
 .cv-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 30px;
+  gap: 6px;
+  height: 32px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid var(--ink-soft);
-  background: var(--surface);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  color: var(--fg);
-  font-size: 13px;
+  border: 1px solid rgb(24 24 27 / 0.09);
+  background: #fff;
+  color: #27272a;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: var(--glass-shadow);
-  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .cv-btn:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: rgb(24 24 27 / 0.45);
-  box-shadow: 0 4px 14px var(--accent-glow);
-  transform: translateY(-1px);
+  color: #6d28d9;
+  border-color: rgb(124 58 237 / 0.32);
+  box-shadow: 0 4px 14px -6px rgb(124 58 237 / 0.28);
 }
-.cv-btn:active:not(:disabled) {
-  transform: translateY(0);
-}
-.cv-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
+.cv-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .cv-btn--danger:hover:not(:disabled) {
-  background: #ffb4ab;
-  border-color: #e5484d;
-  box-shadow: 0 4px 14px rgb(229 72 77 / 0.25);
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: rgb(220 38 38 / 0.28);
+  box-shadow: none;
 }
-.cv-btn--accent {
-  background: var(--surface-solid);
-  border-color: rgb(24 24 27 / 0.28);
-  color: #18181b;
-}
-.cv-btn--accent:hover:not(:disabled) {
-  background: rgb(24 24 27 / 0.05);
-  border-color: #18181b;
-  box-shadow: 0 4px 14px rgb(24 24 27 / 0.12);
-}
-.cv-select,
-.cv-input {
-  padding: 6px 10px;
+.cv-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border-radius: 9px;
-  border: 1px solid var(--ink-soft);
-  background: var(--surface);
-  color: var(--fg);
-  font-size: 13px;
-  outline: none;
+  color: #52525b;
 }
-.cv-select:focus,
-.cv-input:focus {
-  border-color: rgb(24 24 27 / 0.6);
-  box-shadow: 0 0 0 3px rgb(24 24 27 / 0.18);
+.cv-btn--ghost:hover:not(:disabled) {
+  background: #f3efff;
+  color: #6d28d9;
+  border-color: transparent;
+  box-shadow: none;
 }
 
-.cv-page {
-  position: fixed;
-  inset: 0;
-  /* 站点顶栏是 z-40;画布全屏接管时必须盖住它 */
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  background: var(--app-bg);
-}
+/* 顶部悬浮岛 */
 .cv-top {
   position: absolute;
-  top: 14px;
-  left: 14px;
-  right: 14px;
-  z-index: 20; /* 下拉面板不能被舞台盖住 */
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 20;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1188,493 +1187,489 @@ const saveLabel = computed(() => ({
 }
 .cv-island {
   pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
   padding: 6px;
   border-radius: 16px;
-  border: 1px solid rgb(24 24 27 / 0.08);
-  background: var(--surface-solid);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 12px 32px -12px rgb(24 24 27 / 0.2);
+  border: 1px solid rgb(24 24 27 / 0.07);
+  background: rgb(255 255 255 / 0.92);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 16px 40px -20px rgb(76 29 149 / 0.24), inset 0 1px 0 #fff;
 }
-.cv-btn--ghost {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  width: 32px;
-  padding: 0;
-  height: 32px;
+.cv-sep { width: 1px; height: 18px; background: rgb(24 24 27 / 0.09); margin: 0 5px; flex-shrink: 0; }
+.cv-dd { min-width: 92px; }
+.cv-dd--canvas { width: 208px; min-width: 0; }
+.cv-dd :deep(.field) {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12.5px;
   border-radius: 10px;
+  background: #fff;
 }
-.cv-tools {
+.cv-dd--canvas :deep(.field) {
+  height: 32px;
+  background: #f7f6fa;
+  border-color: transparent;
+  font-weight: 650;
+}
+.cv-dd--canvas :deep(.field:hover) { background: #f3f0fc; border-color: transparent; }
+.cv-zoom {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #3f3f46;
+  min-width: 48px;
+  text-align: center;
+  user-select: none;
+}
+.cv-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  margin-right: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: #f6f6f8;
+  font-size: 11px;
+  font-weight: 600;
+  color: #52525b;
+  white-space: nowrap;
+}
+.cv-save::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #a1a1aa;
+}
+.cv-save[data-state='saved'] { color: #15803d; background: #f0fdf4; }
+.cv-save[data-state='saved']::before { background: #22c55e; }
+.cv-save[data-state='dirty'],
+.cv-save[data-state='saving'] { color: #b45309; background: #fffbeb; }
+.cv-save[data-state='dirty']::before,
+.cv-save[data-state='saving']::before { background: #f59e0b; animation: cv-pulse 1.2s ease infinite; }
+.cv-save[data-state='error'] { color: #dc2626; background: #fef2f2; }
+.cv-save[data-state='error']::before { background: #ef4444; }
+@keyframes cv-pulse { 50% { opacity: 0.35; } }
+
+/* 左侧工具坞 */
+.cv-docktools {
   position: absolute;
-  left: 14px;
+  left: 16px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 15;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 18px;
-  border: 1px solid rgb(24 24 27 / 0.08);
-  background: var(--surface-solid);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 12px 32px -12px rgb(24 24 27 / 0.2);
+  gap: 6px;
+  padding: 7px;
+  border-radius: 20px;
+  border: 1px solid rgb(24 24 27 / 0.07);
+  background: rgb(255 255 255 / 0.92);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: 0 2px 6px rgb(24 24 27 / 0.04), 0 18px 40px -18px rgb(76 29 149 / 0.22);
 }
 .cv-tool {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  width: 56px;
-  padding: 9px 0 7px;
+  gap: 5px;
+  width: 62px;
+  padding: 7px 0 7px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: transparent;
-  color: var(--fg-2);
-  font-size: 11px;
-  font-weight: 600;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.14s ease;
 }
-.cv-tool:hover { background: rgb(24 24 27 / 0.06); color: #18181b; }
-.cv-top__left,
-.cv-top__right {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-/* 统一自定义下拉的宽度/紧凑度(SelectMenu 内部是 .field 按钮) */
-.cv-dd {
-  min-width: 96px;
-}
-.cv-dd--canvas {
-  width: 200px;
-  min-width: 0;
-}
-.cv-dd :deep(.field) {
+.cv-tool__ic {
+  width: 34px;
   height: 34px;
-  padding: 0 10px;
-  font-size: 12.5px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: #f5f3ff;
+  color: #6d28d9;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
-.cv-dd--canvas :deep(.field) {
-  height: 30px;
+.cv-tool__tx { font-size: 11px; font-weight: 600; color: #52525b; transition: color 0.14s ease; }
+.cv-tool:hover { background: #faf9fe; }
+.cv-tool:hover .cv-tool__ic {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  color: #fff;
+  box-shadow: 0 6px 16px -6px rgb(124 58 237 / 0.65);
 }
-.cv-dd--zoom {
-  display: none;
-}
-.cv-sep {
-  width: 1px;
-  height: 18px;
-  background: rgb(24 24 27 / 0.12);
-  margin: 0 4px;
-}
-.cv-zoom {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--fg);
-  min-width: 46px;
-  text-align: center;
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  padding: 1px 4px;
-}
-.cv-save {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--fg-3);
-  margin-left: 8px;
-}
-.cv-save[data-state='saved'] {
-  color: #15803d;
-}
-.cv-save[data-state='dirty'],
-.cv-save[data-state='saving'] {
-  color: var(--m-orange);
-}
-.cv-save[data-state='error'] {
-  color: #dc2626;
-}
+.cv-tool:hover .cv-tool__tx { color: #6d28d9; }
 
-.cv-body {
-  flex: 1;
-  display: flex;
-  min-height: 0;
+/* 左下角快捷键提示 */
+.cv-keys {
+  position: absolute;
+  left: 16px;
+  bottom: 18px;
+  z-index: 7;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(24 24 27 / 0.06);
+  font-size: 11px;
+  font-weight: 500;
+  color: #71717a;
+  pointer-events: none;
+  white-space: nowrap;
 }
-.cv-stagewrap {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
+@media (max-width: 1180px) { .cv-keys { display: none; } }
+
+/* 舞台容器与状态层 */
+.cv-body { flex: 1; display: flex; min-height: 0; }
+.cv-stagewrap { position: relative; flex: 1; min-width: 0; }
 .cv-drop {
   position: absolute;
-  inset: 10px;
-  z-index: 6;
+  inset: 12px;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
-  color: var(--fg);
-  border: 2px dashed rgb(24 24 27 / 0.6);
-  border-radius: 18px;
-  background: rgb(24 24 27 / 0.1);
+  color: #6d28d9;
+  border: 2px dashed #7c3aed;
+  border-radius: 24px;
+  background: rgb(245 243 255 / 0.86);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   pointer-events: none;
 }
-.cv-loading,
-.cv-error {
+.cv-loading, .cv-error {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  color: var(--fg-2);
+  color: #52525b;
   font-weight: 600;
-  background: var(--app-bg);
+  background: #f5f4f9;
   z-index: 5;
 }
-.cv-error {
-  color: #dc2626;
-}
+.cv-error { color: #dc2626; }
 
-/* 底部居中的生成输入框 —— 悬浮在画布上 */
+/* 底部生成指挥台 */
 .cv-dock {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 20px;
   transform: translateX(-50%);
-  width: min(760px, calc(100% - 28px));
+  width: min(780px, calc(100% - 32px));
   z-index: 8;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
-.cv-ratios {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.cv-chip {
-  padding: 3px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--ink-soft);
-  background: var(--surface);
-  color: var(--fg);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.13s ease, border-color 0.13s ease, box-shadow 0.13s ease;
-}
-.cv-chip:hover {
-  background: var(--hover);
-  border-color: rgb(24 24 27 / 0.4);
-}
-.cv-chip.is-on {
-  color: #fff;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
-  border-color: transparent;
-  box-shadow: 0 4px 14px var(--accent-glow);
-}
-/* 生成输入框:参考图缩略图在上,文本框居中,控制条在下 */
 .cv-composer {
   width: 100%;
-  border: 1px solid rgb(24 24 27 / 0.1);
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 2px 4px rgb(24 24 27 / 0.04), 0 18px 48px -12px rgb(24 24 27 / 0.2);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  overflow: visible; /* 下拉面板要从输入框上方弹出,不能被裁切 */
+  border: 1px solid rgb(124 58 237 / 0.14);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.96);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow:
+    0 2px 6px rgb(24 24 27 / 0.04),
+    0 24px 64px -16px rgb(76 29 149 / 0.22),
+    0 0 0 5px rgb(255 255 255 / 0.5);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  overflow: visible;
 }
 .cv-composer:focus-within {
-  border-color: rgb(24 24 27 / 0.55);
-  box-shadow: 0 0 0 3px rgb(24 24 27 / 0.08), 0 18px 48px -12px rgb(24 24 27 / 0.24);
+  border-color: rgb(124 58 237 / 0.5);
+  box-shadow:
+    0 0 0 4px rgb(124 58 237 / 0.11),
+    0 28px 70px -16px rgb(76 29 149 / 0.28),
+    0 0 0 5px rgb(255 255 255 / 0.5);
+}
+.cv-composer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px 2px;
+}
+.cv-composer__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #6d28d9;
+  letter-spacing: 0.02em;
+}
+.cv-composer__hint { font-size: 11px; color: #a1a1aa; }
+.cv-composer__main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 18px 6px;
 }
 .cv-composer__refs {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
   gap: 8px;
-  padding: 12px 14px 4px;
+  max-width: 46%;
+  overflow-x: auto;
+  padding: 4px 2px;
+  scrollbar-width: none;
 }
-.cv-composer__refs:empty,
-.cv-composer__refs:not(:has(> *)) {
-  padding-top: 0;
-}
+.cv-composer__refs::-webkit-scrollbar { display: none; }
 .cv-refthumb {
   position: relative;
   width: 56px;
   height: 56px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid var(--glass-border);
-  background: var(--surface-2);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid rgb(124 58 237 / 0.18);
+  background: #f4f4f6;
+  box-shadow: 0 3px 10px rgb(24 24 27 / 0.08);
 }
-.cv-refthumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.cv-refthumb__media {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-}
+.cv-refthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cv-refthumb__media { width: 100%; height: 100%; display: grid; place-items: center; font-size: 22px; }
 .cv-refthumb__x {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 16px;
-  height: 16px;
+  top: 3px;
+  right: 3px;
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
   border: none;
   display: grid;
   place-items: center;
   font-size: 9px;
   color: #fff;
-  background: rgb(24 21 36 / 0.65);
+  background: rgb(24 21 36 / 0.7);
   cursor: pointer;
 }
-.cv-refthumb__x:hover {
-  background: #ef4444;
-}
+.cv-refthumb__x:hover { background: #ef4444; }
 .cv-refadd {
   width: 56px;
   height: 56px;
-  border-radius: 12px;
-  border: 1.5px dashed rgb(24 24 27 / 0.5);
-  background: rgb(24 24 27 / 0.04);
-  color: var(--m-orange);
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1.5px dashed rgb(124 58 237 / 0.38);
+  background: #faf8ff;
+  color: #6d28d9;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  font-size: 10px;
-  font-weight: 700;
+  gap: 3px;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.13s ease, box-shadow 0.15s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
-.cv-refadd:hover {
-  border-color: var(--m-orange);
-  background: rgb(24 24 27 / 0.1);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px var(--accent-glow);
-}
-.cv-refadd__icon {
-  font-size: 15px;
-  line-height: 1;
-}
-.cv-refadd__n {
-  font-size: 9px;
-  font-weight: 600;
-  color: var(--fg-3);
-}
+.cv-refadd:hover { border-color: #7c3aed; background: #f3eeff; }
+.cv-refadd__n { font-size: 10px; font-weight: 700; color: #8b7aa8; line-height: 1; }
 .cv-composer__ta {
+  flex: 1;
+  min-width: 0;
   width: 100%;
-  min-height: 62px;
-  padding: 12px 16px;
+  min-height: 56px;
+  max-height: 200px;
+  padding: 6px 2px;
   border: none;
   background: transparent;
-  color: var(--fg);
-  font-size: 13.5px;
+  color: #18181b;
+  font-size: 14px;
   line-height: 1.6;
   resize: none;
   outline: none;
   display: block;
 }
-.cv-composer__ta::placeholder {
-  color: var(--fg-faint);
-}
+.cv-composer__ta::placeholder { color: #a1a1aa; }
 .cv-composer__bar {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  border-top: 1px solid var(--ink-soft);
-  background: rgb(255 255 255 / 0.02);
-  border-radius: 0 0 21px 21px; /* composer 不再裁切,圆角由最底层行补齐 */
+  border-top: 1px solid rgb(24 24 27 / 0.06);
+  background: #faf9fc;
+  border-radius: 0 0 23px 23px;
 }
-.cv-composer__bar .cv-dd--model {
-  flex: 1;
-  min-width: 140px;
-  max-width: 260px;
+.cv-composer__bar .cv-dd :deep(.field) {
+  height: 34px;
+  background: #fff;
+  border-color: rgb(24 24 27 / 0.1);
+  font-size: 12.5px;
 }
+.cv-composer__bar .cv-dd--model { flex: 1; min-width: 132px; max-width: 240px; }
 .cv-composer__bar .cv-gen {
   margin-left: auto;
-  padding: 8px 26px;
+  height: 38px;
+  padding: 0 24px;
   border-radius: 12px;
-  letter-spacing: 1px;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .cv-gen {
-  padding: 10px;
-  border-radius: 11px;
-  border: 1px solid rgb(255 255 255 / 0.18);
+  border: 1px solid rgb(255 255 255 / 0.2);
   background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   color: #fff;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 8px 22px var(--accent-glow);
+  box-shadow: 0 8px 22px -6px rgb(124 58 237 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.28);
   transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
 }
 .cv-gen:hover:not(:disabled) {
   transform: translateY(-1px);
-  filter: brightness(1.07);
-  box-shadow: 0 12px 30px var(--accent-glow);
+  filter: brightness(1.06);
+  box-shadow: 0 12px 28px -6px rgb(124 58 237 / 0.68), inset 0 1px 0 rgb(255 255 255 / 0.32);
 }
-.cv-gen:active:not(:disabled) {
-  transform: translateY(1px) scale(0.99);
-  box-shadow: 0 4px 12px var(--accent-glow);
-}
-.cv-gen:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+.cv-gen:disabled { opacity: 0.5; cursor: not-allowed; }
 .cv-genmsg {
-  font-size: 11px;
-  color: var(--fg-2);
-  word-break: break-all;
-  text-align: center;
-  background: var(--surface);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d28d9;
+  background: rgb(255 255 255 / 0.95);
+  border: 1px solid rgb(124 58 237 / 0.2);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border-radius: 999px;
-  padding: 3px 14px;
-  align-self: center;
-  box-shadow: var(--glass-shadow);
+  padding: 5px 14px;
+  box-shadow: 0 8px 24px -8px rgb(76 29 149 / 0.25);
 }
 .cv-nomodels {
   font-size: 11px;
   font-weight: 600;
   color: #92400e;
-  line-height: 1.6;
+  line-height: 1.5;
   border: 1px dashed rgb(245 158 11 / 0.6);
-  border-radius: 9px;
-  background: rgb(245 158 11 / 0.12);
-  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(245 158 11 / 0.1);
+  padding: 6px 10px;
 }
-.cv-dock .cv-nomodels {
-  flex: 1;
-}
+.cv-dock .cv-nomodels { flex: 1; }
 
+/* 灯箱 */
 .cv-lightbox {
   position: fixed;
   inset: 0;
-  background: rgb(17 17 17 / 0.75);
+  background: rgb(16 11 28 / 0.82);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 100;
   cursor: zoom-out;
 }
-.cv-lightbox__loading {
-  color: rgb(255 255 255 / 0.8);
-  font-size: 14px;
-  font-weight: 600;
-}
+.cv-lightbox__loading { color: rgb(255 255 255 / 0.8); font-size: 14px; font-weight: 600; }
 .cv-lightbox img {
-  max-width: 92vw;
-  max-height: 92vh;
-  border-radius: 12px;
-  border: 1px solid rgb(255 255 255 / 0.5);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5), 0 0 40px var(--accent-glow);
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: 16px;
+  border: 6px solid #fff;
+  box-shadow: 0 32px 80px rgb(0 0 0 / 0.5);
 }
 
+/* 图片库弹窗 */
 .cv-picker {
   position: fixed;
   inset: 0;
-  background: rgb(17 17 17 / 0.45);
+  background: rgb(18 12 32 / 0.46);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 90;
 }
 .cv-picker__box {
-  width: min(720px, 92vw);
-  max-height: 80vh;
-  background: var(--menu-bg);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: 16px;
-  box-shadow: var(--glass-shadow-lg);
-  padding: 16px;
+  width: min(760px, 92vw);
+  max-height: 82vh;
+  background: #fff;
+  border: 1px solid rgb(24 24 27 / 0.08);
+  border-radius: 24px;
+  box-shadow: 0 32px 90px -20px rgb(18 12 32 / 0.45);
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 .cv-picker__head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
-  color: var(--fg);
+  color: #18181b;
 }
-.cv-picker__acts {
-  display: flex;
-  gap: 8px;
-}
+.cv-picker__head small { margin-left: 8px; font-size: 12px; font-weight: 500; color: #a1a1aa; }
 .cv-picker__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
   overflow-y: auto;
 }
 .cv-picker__grid img {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid var(--ink-soft);
+  border-radius: 13px;
+  border: 1px solid rgb(24 24 27 / 0.08);
   cursor: pointer;
-  background: var(--surface-2);
-  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  background: #f4f4f6;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
 .cv-picker__grid img:hover {
   transform: translateY(-2px);
-  border-color: rgb(24 24 27 / 0.55);
-  box-shadow: 0 8px 20px var(--accent-glow);
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgb(124 58 237 / 0.16);
 }
 .cv-picker__up {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 10px;
-  border: 2px dashed rgb(24 24 27 / 0.45);
-  background: transparent;
-  color: var(--m-orange);
+  border-radius: 13px;
+  border: 1.5px dashed rgb(124 58 237 / 0.4);
+  background: #faf8ff;
+  color: #6d28d9;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
-.cv-picker__up:hover {
-  transform: translateY(-2px);
-  border-color: var(--m-orange);
-  background: rgb(24 24 27 / 0.08);
-  box-shadow: 0 8px 20px var(--accent-glow);
-}
-.cv-picker__up:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-.cv-picker__up-icon {
-  font-size: 22px;
-  line-height: 1;
+.cv-picker__up:hover { border-color: #7c3aed; background: #f3eeff; }
+.cv-picker__up:disabled { opacity: 0.6; cursor: wait; }
+
+@media (max-width: 860px) {
+  .cv-top { top: 10px; left: 10px; right: 10px; flex-wrap: wrap; gap: 8px; }
+  .cv-dd--canvas { width: 132px; }
+  .cv-save { display: none; }
+  .cv-docktools { left: 10px; top: 122px; bottom: auto; transform: none; flex-direction: row; gap: 4px; padding: 5px; border-radius: 15px; }
+  .cv-tool { width: 42px; padding: 3px 0; gap: 0; }
+  .cv-tool__ic { width: 32px; height: 32px; border-radius: 9px; }
+  .cv-tool__tx { display: none; }
+  .cv-composer__hint { display: none; }
+  .cv-composer__head { padding: 10px 14px 0; }
+  .cv-composer__main { padding: 8px 14px 4px; gap: 10px; }
+  .cv-composer__refs { max-width: 48%; }
+  .cv-composer__bar { padding: 8px 12px; gap: 6px; }
+  .cv-dock { bottom: 10px; width: calc(100% - 20px); }
+  .cv-composer { border-radius: 20px; }
+  .cv-composer__bar .cv-dd { min-width: 66px; }
+  .cv-composer__bar .cv-dd--model { min-width: 104px; }
+  .cv-composer__bar .cv-gen { padding: 0 18px; height: 34px; }
 }
 </style>

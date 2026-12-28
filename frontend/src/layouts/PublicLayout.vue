@@ -13,14 +13,14 @@ const route = useRoute()
 // Top-bar links. 画图/图片 only show once signed in; everything else a
 // signed-in user needs lives in the avatar menu so the bar stays short.
 const nav = computed(() => {
-  const items = [{ to: '/', label: '首页' }]
+  const items = [{ to: '/', label: '首页', icon: 'home' }]
   if (isAuthed()) {
-    items.push({ to: '/user', label: '画图' })
-    items.push({ to: '/canvas', label: '画布' })
-    items.push({ to: '/logs', label: '图片' })
+    items.push({ to: '/user', label: '画图', icon: 'spark' })
+    items.push({ to: '/canvas', label: '画布', icon: 'layers' })
+    items.push({ to: '/logs', label: '图片', icon: 'image' })
   }
-  items.push({ to: '/docs', label: '文档' })
-  items.push({ to: '/about', label: '关于' })
+  items.push({ to: '/docs', label: '文档', icon: 'book' })
+  items.push({ to: '/about', label: '关于', icon: 'info' })
   return items
 })
 
@@ -70,92 +70,116 @@ async function onLogout() {
 <template>
   <div class="theme-x min-h-screen bg-[var(--app-bg)] text-[color:var(--fg-2)] selection:bg-violet-500/20"
        :class="{ 'home-bg': isHome }">
-    <!-- ===== Top bar：悬浮胶囊，滚动展开为通栏 ===== -->
+    <!-- ===== Top bar：通栏毛玻璃 + 底部细线 + 文字下划线指示 ===== -->
     <header class="top-nav fixed top-0 inset-x-0 z-40" :class="{ scrolled }">
-      <div class="nav-inner mx-auto flex items-center gap-3">
+      <div class="nav-inner mx-auto flex items-center">
         <!-- brand -->
-        <router-link to="/" class="flex items-center gap-2.5 shrink-0 transition-transform hover:scale-[1.03]">
+        <router-link to="/" class="brand-lock flex items-center shrink-0">
           <img v-if="site.logo" :src="site.logo" :alt="site.title" class="w-8 h-8 object-contain" />
           <Logo v-else :size="30" />
-          <span class="brand-word text-[19px]">{{ site.title }}</span>
-          <span class="brand-spark" aria-hidden="true">✦</span>
+          <span class="brand-word">{{ site.title }}</span>
+          <Icon name="spark" :size="11" class="brand-spark" aria-hidden="true" />
         </router-link>
 
-        <!-- links (desktop) -->
-        <nav class="hidden md:flex items-center gap-0.5 ml-4">
+        <!-- links (desktop)：纯文字 + 底部紫色指示条 -->
+        <nav class="nav-links hidden md:flex items-center" aria-label="主导航">
           <router-link v-for="n in nav" :key="n.to" :to="n.to"
                        :exact-active-class="n.to === '/' ? 'on' : ''"
                        :active-class="n.to === '/' ? '' : 'on'"
                        class="top-link">{{ n.label }}</router-link>
         </nav>
 
-        <div class="flex-1"></div>
-
-        <!-- 公告 -->
-        <button v-if="isAuthed() && announcement.content.trim()" type="button"
-                @click="openAnnouncement" class="round-btn" title="公告">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-7-4 14-6-3-3 4-1-6z"/></svg>
-        </button>
-
-        <!-- guest actions -->
-        <template v-if="!isAuthed()">
-          <button type="button" class="login-pill" @click="openLogin('/user')">登录 / 注册</button>
-        </template>
-
-        <!-- signed-in: avatar menu（余额 / 后台入口都收进来） -->
-        <div v-else class="relative">
-          <button type="button" class="name-btn" :class="{ open: menuOpen }" @click.stop="menuOpen = !menuOpen" title="我的">
-            <span class="avatar">{{ avatarChar }}</span>
-            <span class="name-txt">{{ displayName }}</span>
-            <svg class="w-3.5 h-3.5 shrink-0 text-[color:var(--fg-3)] transition-transform" :class="menuOpen && 'rotate-180'"
-                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        <!-- 右侧操作区 -->
+        <div class="nav-actions ml-auto flex items-center">
+          <button v-if="isAuthed() && announcement.content.trim()" type="button"
+                  @click="openAnnouncement" class="icon-btn nav-ann" title="公告" aria-label="公告">
+            <span class="ann-dot" aria-hidden="true"></span>
+            <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-7-4 14-6-3-3 4-1-6z"/></svg>
           </button>
-          <div v-if="menuOpen" class="menu" @click.stop>
-            <div class="menu-head">
-              <span class="avatar avatar--lg">{{ avatarChar }}</span>
-              <div class="min-w-0">
-                <div class="menu-name">{{ displayName }}</div>
-                <div v-if="auth.user?.email" class="menu-mail">{{ auth.user.email }}</div>
+
+          <!-- 游客 -->
+          <template v-if="!isAuthed()">
+            <button type="button" class="login-ghost" @click="openLogin('/user')">登录</button>
+            <button type="button" class="cta-btn" @click="openRegister('', '/user')">
+              <span>免费创作</span>
+              <Icon name="arrow" :size="14" class="cta-arrow" />
+            </button>
+          </template>
+
+          <!-- 已登录：余额文字链 + 无边框头像菜单 -->
+          <div v-else class="relative flex items-center gap-3">
+            <router-link to="/settings" class="credits-link" title="余额与充值">
+              <Icon name="wallet" :size="14" />
+              <span>{{ creditsLabel }}</span>
+            </router-link>
+            <button type="button" class="name-btn" :class="{ open: menuOpen }" @click.stop="menuOpen = !menuOpen" title="我的">
+              <span class="avatar">{{ avatarChar }}</span>
+              <span class="name-txt">{{ displayName }}</span>
+              <Icon name="chevron" :size="13" class="name-caret" :class="{ 'rotate-180': menuOpen }" />
+            </button>
+            <transition name="pop">
+              <div v-if="menuOpen" class="menu" @click.stop>
+                <div class="menu-head">
+                  <span class="avatar avatar--lg">{{ avatarChar }}</span>
+                  <div class="min-w-0">
+                    <div class="menu-name">{{ displayName }}</div>
+                    <div v-if="auth.user?.email" class="menu-mail">{{ auth.user.email }}</div>
+                  </div>
+                </div>
+                <router-link to="/settings" class="menu-balance">
+                  <span class="mb-label">余额</span>
+                  <span class="mb-val">{{ creditsLabel }}</span>
+                  <span class="mb-go">充值 →</span>
+                </router-link>
+                <router-link v-for="m in userMenu" :key="m.to" :to="m.to" class="menu-item">
+                  <Icon :name="m.icon" :size="15" /> {{ m.label }}
+                </router-link>
+                <router-link v-if="isAdmin()" to="/admin/overview" class="menu-item">
+                  <Icon name="shield" :size="15" /> 管理后台
+                </router-link>
+                <div class="menu-sep"></div>
+                <button type="button" class="menu-item menu-item--out w-full text-left" @click="onLogout">
+                  <Icon name="logout" :size="15" /> 退出登录
+                </button>
               </div>
-            </div>
-            <router-link to="/settings" class="menu-balance">
-              <span class="mb-label">余额</span>
-              <span class="mb-val">{{ creditsLabel }}</span>
-              <span class="mb-go">充值 →</span>
+            </transition>
+          </div>
+
+          <!-- hamburger -->
+          <button type="button" class="icon-btn hamburger" :class="{ open: mobileOpen }" @click.stop="mobileOpen = !mobileOpen" aria-label="菜单">
+            <Icon :name="mobileOpen ? 'close' : 'menu'" :size="19" />
+          </button>
+        </div>
+      </div>
+
+      <!-- mobile sheet：贴顶栏全宽展开 -->
+      <transition name="drop">
+        <div v-if="mobileOpen" class="mobile-panel md:hidden">
+          <div class="mobile-panel__in">
+            <router-link v-for="n in nav" :key="n.to" :to="n.to"
+                         :exact-active-class="n.to === '/' ? 'm-on' : ''"
+                         :active-class="n.to === '/' ? '' : 'm-on'"
+                         class="m-link">
+              <Icon :name="n.icon" :size="15" /> <span>{{ n.label }}</span>
             </router-link>
-            <router-link v-for="m in userMenu" :key="m.to" :to="m.to" class="menu-item">
-              <Icon :name="m.icon" :size="15" /> {{ m.label }}
-            </router-link>
-            <router-link v-if="isAdmin()" to="/admin/overview" class="menu-item">
-              <Icon name="shield" :size="15" /> 管理后台
-            </router-link>
-            <div class="menu-sep"></div>
-            <button type="button" class="menu-item menu-item--out w-full text-left" @click="onLogout">退出登录</button>
+            <template v-if="isAuthed()">
+              <div class="menu-sep"></div>
+              <router-link v-for="m in userMenu" :key="m.to" :to="m.to" active-class="m-on" class="m-link">
+                <Icon :name="m.icon" :size="15" /> <span>{{ m.label }}</span>
+              </router-link>
+              <router-link v-if="isAdmin()" to="/admin/overview" class="m-link">
+                <Icon name="shield" :size="15" /> <span>管理后台</span>
+              </router-link>
+            </template>
+            <template v-else>
+              <div class="menu-sep"></div>
+              <button type="button" class="m-link w-full text-left" @click="mobileOpen = false; openLogin('/user')">
+                <Icon name="key" :size="15" /> <span>登录已有账号</span>
+              </button>
+            </template>
           </div>
         </div>
-
-        <!-- hamburger -->
-        <button type="button" class="round-btn hamburger" @click.stop="mobileOpen = !mobileOpen" aria-label="菜单">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        </button>
-      </div>
-
-      <!-- mobile panel -->
-      <div v-if="mobileOpen" class="mobile-panel md:hidden px-3 py-3">
-        <router-link v-for="n in nav" :key="n.to" :to="n.to"
-                     :exact-active-class="n.to === '/' ? 'm-on' : ''"
-                     :active-class="n.to === '/' ? '' : 'm-on'"
-                     class="m-link">{{ n.label }}</router-link>
-        <template v-if="isAuthed()">
-          <div class="menu-sep"></div>
-          <router-link v-for="m in userMenu" :key="m.to" :to="m.to" active-class="m-on" class="m-link">{{ m.label }}</router-link>
-          <router-link v-if="isAdmin()" to="/admin/overview" class="m-link">管理后台</router-link>
-        </template>
-        <template v-else>
-          <div class="menu-sep"></div>
-          <button type="button" class="m-link w-full text-left" @click="openLogin('/user')">登录</button>
-        </template>
-      </div>
+      </transition>
     </header>
 
     <!-- click-away for the dropdowns -->
@@ -179,184 +203,179 @@ async function onLogout() {
 </template>
 
 <style scoped>
-/* 悬浮胶囊导航：不压满宽黑线，毛玻璃胶囊浮在页面上方；滚动后展开为通栏 */
+/* 通栏毛玻璃顶栏：底部 1px 细线划分结构，左右边距与首页 1200px 栅格严格对齐 */
 .top-nav {
-  padding-top: 10px;
-  background: transparent;
-  pointer-events: none;
-  transition: padding-top 0.22s ease;
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border-bottom: 1px solid rgba(24, 24, 27, 0.09);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.top-nav.scrolled {
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom-color: rgba(24, 24, 27, 0.1);
+  box-shadow: 0 12px 32px -20px rgba(24, 24, 27, 0.18);
 }
 .nav-inner {
-  pointer-events: auto;
-  height: 64px;
-  width: min(1200px, calc(100% - 40px));
-  padding: 0 14px 0 20px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  -webkit-backdrop-filter: blur(22px) saturate(1.8);
-  backdrop-filter: blur(22px) saturate(1.8);
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 20px 44px -22px rgba(76, 29, 149, 0.24), inset 0 1px 0 #fff;
-  transition: width 0.25s ease, border-radius 0.25s ease, border-color 0.25s ease,
-    box-shadow 0.25s ease, background 0.25s ease;
+  height: 68px;
+  width: min(1200px, calc(100% - 48px));
 }
-.top-nav.scrolled { padding-top: 0; }
-.top-nav.scrolled .nav-inner {
-  width: 100%;
-  border-radius: 0;
-  border-color: transparent;
-  border-bottom: 1px solid var(--ink-soft);
-  box-shadow: 0 10px 30px -12px rgb(15 23 42 / 0.12);
-}
-html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
+html.dark .top-nav { background: rgba(22, 17, 35, 0.9); border-bottom-color: rgba(255, 255, 255, 0.08); }
+html.dark .top-nav.scrolled { background: rgba(22, 17, 35, 0.97); }
 
-.mobile-panel {
-  pointer-events: auto;
-  width: min(1200px, calc(100% - 32px));
-  margin: 6px auto 0;
-  border-radius: 1rem;
-  background: var(--menu-bg);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid var(--ink-soft);
-  box-shadow: var(--glass-shadow-lg);
+/* 品牌 */
+.brand-lock { gap: 9px; text-decoration: none; }
+.brand-word {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--fg);
 }
+.brand-spark { color: #7c3aed; margin-left: -3px; align-self: flex-start; margin-top: 3px; }
 
+/* 纯文字导航 + 底部指示条（无任何底色块） */
+.nav-links {
+  height: 100%;
+  margin-left: 40px;
+  gap: 6px;
+}
 .top-link {
-  padding: 0.48rem 1rem;
-  border-radius: 999px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--fg-2);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: color 0.2s ease, background 0.2s ease, transform 0.15s ease;
-}
-.top-link:active { transform: scale(0.95); }
-.top-link:hover { color: var(--fg); background: var(--hover); }
-.home-bg .top-link.on { color: #6d28d9; background: rgba(124, 58, 237, 0.1); box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.1); }
-.top-link.on {
-  color: #6d28d9;
-  font-weight: 700;
-  background: rgba(124, 58, 237, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.1);
-}
-
-.brand-spark {
-  font-size: 12px;
-  line-height: 1;
-  color: var(--m-orange);
-  animation: brandSpark 3.5s ease-in-out infinite;
-}
-@keyframes brandSpark {
-  0%, 100% { opacity: 0.55; transform: scale(0.9) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1.15) rotate(20deg); }
-}
-@media (prefers-reduced-motion: reduce) { .brand-spark { animation: none; } }
-
-.m-link {
-  display: block;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--fg-2);
-  background: transparent;
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-}
-.m-link:hover { color: var(--fg); background: var(--hover); border-color: rgb(24 24 27 / 0.3); }
-.m-link.m-on {
-  color: #fff;
-  font-weight: 700;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
-  border-color: transparent;
-  box-shadow: 0 4px 14px var(--accent-glow);
-}
-
-.round-btn {
-  width: 2.125rem;
-  height: 2.125rem;
-  border-radius: 0.6rem;
-  display: grid;
-  place-items: center;
-  color: var(--fg-3);
-  background: var(--surface);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--ink-soft);
-  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
-}
-.round-btn:hover { color: var(--fg); background: var(--hover); border-color: rgb(24 24 27 / 0.4); box-shadow: 0 4px 14px rgb(24 24 27 / 0.16); transform: translateY(-1px); }
-/* 首页整页淡紫渐变底（铺满整个页面高度） */
-.home-bg {
-  background: #f8f8fb !important;
-}
-/* 游客登录入口：vivid 同款渐变胶囊 */
-.login-pill {
-  display: inline-flex; align-items: center;
-  padding: 8px 18px; border: none; border-radius: 999px;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
-  color: #fff; font-family: inherit; font-size: 13px; font-weight: 700;
-  cursor: pointer; box-shadow: 0 8px 20px -8px rgba(124, 58, 237, 0.55), inset 0 1px 0 rgba(255,255,255,0.2);
-  transition: transform 0.15s ease, filter 0.2s ease;
-}
-.login-pill:hover { transform: translateY(-1px); filter: brightness(1.08); }
-.round-btn:active { transform: scale(0.95) translateY(1px); box-shadow: none; }
-
-/* mobile-only: .round-btn's display:grid outranks Tailwind's md:hidden, so
-   the breakpoint lives here instead */
-@media (min-width: 768px) { .hamburger { display: none; } }
-
-.solid-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 1.1rem;
-  border-radius: 0.65rem;
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #fff;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
-  border: 1px solid rgb(255 255 255 / 0.16);
-  cursor: pointer;
-  box-shadow: 0 6px 18px var(--accent-glow);
-  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+  height: 100%;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 550;
+  color: #57525f;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.16s ease;
 }
-.solid-btn:hover { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 10px 26px var(--accent-glow); }
-.solid-btn:active { transform: scale(0.97) translateY(1px); box-shadow: 0 3px 10px var(--accent-glow); }
+.top-link:hover { color: #18181b; }
+.top-link::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #8b5cf6, #6d28d9);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: opacity 0.18s ease, transform 0.22s ease;
+}
+.top-link.on { color: #6d28d9; font-weight: 700; }
+.top-link.on::after { opacity: 1; transform: scaleX(1); }
+html.dark .top-link { color: #b8b0cc; }
+html.dark .top-link:hover { color: #fff; }
+html.dark .top-link.on { color: #c4b5fd; }
 
+/* 右侧操作区 */
+.nav-actions { gap: 14px; }
+.icon-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: #52525b;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.icon-btn:hover, .icon-btn.open { color: #6d28d9; background: #f4f2f9; }
+.nav-ann { color: #6d28d9; }
+.ann-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7c3aed;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* 游客：极简文字登录 + 圆角矩形主按钮 */
+.login-ghost {
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: #3f3f46;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.login-ghost:hover { color: #6d28d9; }
+.cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 17px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -8px rgba(124, 58, 237, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.cta-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 10px 24px -8px rgba(124, 58, 237, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.cta-btn:active { transform: translateY(0) scale(0.98); }
+.cta-arrow { transition: transform 0.18s ease; }
+.cta-btn:hover .cta-arrow { transform: translateX(2px); }
+
+/* 已登录：无框文字余额 + 无边框头像触发器 */
+.credits-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #6d28d9;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.credits-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .name-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
   max-width: 12rem;
-  height: 2.5rem;
-  padding: 0 0.7rem 0 0.3rem;
-  border-radius: 999px;
-  border: 1px solid rgb(24 24 27 / 0.1);
+  height: 40px;
+  padding: 0 6px 0 3px;
+  border-radius: 10px;
+  border: 0;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 650;
   color: var(--fg);
-  background: var(--surface-solid);
-  transition: background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  background: transparent;
+  transition: background 0.15s ease;
 }
-.name-btn:hover, .name-btn.open {
-  border-color: rgb(24 24 27 / 0.28);
-  box-shadow: 0 4px 14px rgb(24 24 27 / 0.1);
-}
-.name-txt {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.name-btn:hover, .name-btn.open { background: rgba(24, 24, 27, 0.05); }
+.name-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-caret { color: #a1a1aa; transition: transform 0.2s ease; flex-shrink: 0; }
 .avatar {
   flex-shrink: 0;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 31px;
+  height: 31px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -367,62 +386,43 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
 }
 .avatar--lg { width: 2.6rem; height: 2.6rem; font-size: 16px; }
 
+/* 头像下拉菜单 */
 .menu {
   position: absolute;
   right: 0;
-  top: 3.1rem;
-  width: 16rem;
+  top: calc(100% + 8px);
+  width: 16.5rem;
   padding: 0.5rem;
-  border-radius: 1rem;
-  background: var(--surface-solid);
-  border: 1px solid rgb(24 24 27 / 0.08);
-  box-shadow: 0 2px 6px rgb(24 24 27 / 0.05), 0 24px 48px -12px rgb(24 24 27 / 0.22);
+  border-radius: 14px;
+  background: var(--surface-solid, #fff);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.06), 0 24px 52px -14px rgba(24, 24, 27, 0.22);
   z-index: 50;
 }
-.menu-head {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.5rem 0.5rem 0.65rem;
-}
-.menu-name {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.menu-mail {
-  margin-top: 1px;
-  font-size: 12px;
-  color: var(--fg-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.menu-head { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.55rem 0.7rem; }
+.menu-name { font-size: 14px; font-weight: 800; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-mail { margin-top: 2px; font-size: 11.5px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-balance {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
-  margin: 0 0 0.35rem;
-  padding: 0.7rem 0.8rem;
-  border-radius: 0.75rem;
+  margin: 0 0 0.4rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
   background: #f5f3ff;
-  border: 1px solid rgb(124 58 237 / 0.12);
   text-decoration: none;
   transition: background 0.15s ease;
 }
 .menu-balance:hover { background: #ede9fe; }
-.mb-label { font-size: 12px; font-weight: 600; color: var(--fg-3); }
-.mb-val { font-size: 20px; font-weight: 800; color: var(--fg); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.mb-label { font-size: 12px; font-weight: 600; color: #6d28d9; }
+.mb-val { font-size: 19px; font-weight: 800; color: #4c1d95; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .mb-go { margin-left: auto; font-size: 12px; font-weight: 700; color: #7c3aed; }
 .menu-item {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.55rem 0.7rem;
-  border-radius: 0.6rem;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   color: var(--fg-2);
@@ -430,13 +430,51 @@ html.dark .nav-inner { box-shadow: 0 8px 30px -14px rgb(0 0 0 / 0.5); }
   border: none;
   cursor: pointer;
   text-decoration: none;
+  transition: background 0.14s ease, color 0.14s ease;
 }
-.menu-item:hover { background: rgb(24 24 27 / 0.06); color: var(--fg); }
+.menu-item:hover { background: #f5f3ff; color: #6d28d9; }
 .menu-item--out { color: #dc2626; }
-.menu-item--out:hover { background: rgb(220 38 38 / 0.08); color: #dc2626; }
-.menu-sep { height: 1px; background: var(--hairline); margin: 0.35rem 0.25rem; }
+.menu-item--out:hover { background: #fef2f2; color: #dc2626; }
+.menu-sep { height: 1px; background: var(--hairline, rgba(24, 24, 27, 0.07)); margin: 0.35rem 0.25rem; }
 
-.fade-enter-active, .fade-leave-active { transition: opacity 0.15s ease; }
-.fade-enter-from { opacity: 0; }
-.fade-leave-to { opacity: 0; }
+/* 移动端：贴顶栏全宽面板 */
+.mobile-panel {
+  border-top: 1px solid rgba(24, 24, 27, 0.06);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 24px 40px -20px rgba(24, 24, 27, 0.2);
+}
+.mobile-panel__in { padding: 10px 16px 14px; }
+.m-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-2);
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none;
+  border: 0;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+.m-link:hover { color: #6d28d9; background: #faf9fe; }
+.m-link.m-on { color: #6d28d9; font-weight: 700; background: #f5f3ff; }
+
+.pop-enter-active, .pop-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
+.pop-enter-from, .pop-leave-to { opacity: 0; transform: translateY(-4px); }
+.drop-enter-active, .drop-leave-active { transition: opacity 0.16s ease; }
+.drop-enter-from, .drop-leave-to { opacity: 0; }
+
+@media (min-width: 768px) { .hamburger { display: none; } }
+@media (max-width: 640px) {
+  .nav-inner { height: 60px; width: calc(100% - 32px); }
+  .name-txt { display: none; }
+  .credits-link { display: none; }
+  .nav-actions { gap: 10px; }
+  .login-ghost { font-size: 13px; }
+  .cta-btn { height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 9px; }
+  .name-btn { padding: 0 2px; }
+}
 </style>

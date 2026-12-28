@@ -12,6 +12,7 @@ import {
   rectsIntersect,
   nodeRect,
   BASE_SCALE,
+  DEFAULT_SCALE,
   MIN_SCALE,
   MAX_SCALE,
 } from '../../utils/canvas'
@@ -20,6 +21,7 @@ import CanvasNodeView from './CanvasNodeView.vue'
 const props = defineProps({
   nodes: { type: Array, required: true },
   edges: { type: Array, required: true },
+  initialViewport: { type: Object, default: null },
 })
 const emit = defineEmits([
   'move-end',        // 拖拽结束(父级 push undo)
@@ -34,7 +36,11 @@ const emit = defineEmits([
 ])
 
 const stageEl = ref(null)
-const vp = reactive({ x: 0, y: 0, scale: 1 })
+const vp = reactive({
+  x: Number.isFinite(props.initialViewport?.x) ? props.initialViewport.x : 0,
+  y: Number.isFinite(props.initialViewport?.y) ? props.initialViewport.y : 0,
+  scale: Number.isFinite(props.initialViewport?.scale) ? props.initialViewport.scale : 1,
+})
 const stageSize = reactive({ w: 0, h: 0 })
 const selection = ref(new Set())
 const edgeSel = ref(new Set())
@@ -668,17 +674,15 @@ function onDblClick(e) {
   const w = screenToWorld(p.x, p.y, vp)
   emit('blank-dblclick', { x: w.x, y: w.y })
 }
-// 适应内容:把所有节点缩放进视口(留 80px 边距,最大放到 1.2x)
-function fitToContent() {
+// 适应内容:扣除顶部工具岛、左侧工具坞与底部生成面板的遮挡区后居中
+function fitToContent(minScale = MIN_SCALE) {
   const r = stageEl.value?.getBoundingClientRect()
-  const sw = r ? r.width : 800
-  // 底部悬浮输入框会遮住舞台下缘:把它的高度从可用区域里扣掉,内容避开输入框居中
-  const dockEl = document.querySelector('.cv-dock')
-  const dockH = dockEl ? dockEl.getBoundingClientRect().height + 32 : 0
-  const sh = Math.max(120, (r ? r.height : 600) - dockH)
+  if (!r || !r.width || !r.height) return
+  const sw = r.width
+  const sh = r.height
   const nodes = props.nodes
   if (!nodes.length) {
-    setViewport({ x: 0, y: 0, scale: 1 })
+    setViewport({ x: 160, y: 120, scale: DEFAULT_SCALE })
     return
   }
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity
@@ -686,16 +690,25 @@ function fitToContent() {
     x1 = Math.min(x1, n.x); y1 = Math.min(y1, n.y)
     x2 = Math.max(x2, n.x + n.w); y2 = Math.max(y2, n.y + n.h)
   }
-  const pad = 80
-  const bw = Math.max(1, x2 - x1 + pad * 2)
-  const bh = Math.max(1, y2 - y1 + pad * 2)
-  const s = Math.min(sw / bw, sh / bh, 1.2) // 期望的有效缩放
-  // 对齐 10% 档位:向下取整保证内容完整可见
-  const target = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.floor(s / BASE_SCALE * 10 + 1e-6) / 10))
+  let padTop = 96, padLeft = 48, padRight = 48, padBottom = 64
+  const topEl = document.querySelector('.cv-top')
+  if (topEl && r) padTop = Math.max(padTop, topEl.getBoundingClientRect().bottom - r.top + 28)
+  const toolsEl = document.querySelector('.cv-docktools')
+  if (toolsEl && r && getComputedStyle(toolsEl).flexDirection === 'column') {
+    padLeft = Math.max(128, toolsEl.getBoundingClientRect().right - r.left + 28)
+  }
+  const dockEl = document.querySelector('.cv-dock')
+  if (dockEl && r) padBottom = Math.max(padBottom, r.bottom - dockEl.getBoundingClientRect().top + 28)
+  const availW = Math.max(160, sw - padLeft - padRight)
+  const availH = Math.max(160, sh - padTop - padBottom)
+  const bw = Math.max(1, x2 - x1)
+  const bh = Math.max(1, y2 - y1)
+  const s = Math.min(availW / bw, availH / bh, 1.1)
+  const target = Math.min(MAX_SCALE, Math.max(minScale, Math.floor(s / BASE_SCALE * 10 + 1e-6) / 10))
   const eff = target * BASE_SCALE
   vp.scale = target
-  vp.x = sw / 2 - (x1 - pad + bw / 2) * eff
-  vp.y = sh / 2 - (y1 - pad + bh / 2) * eff
+  vp.x = padLeft + availW / 2 - ((x1 + x2) / 2) * eff
+  vp.y = padTop + availH / 2 - ((y1 + y2) / 2) * eff
   notifyViewport()
 }
 function selectedIds() {
@@ -778,12 +791,21 @@ defineExpose({
   inset: 0;
   overflow: hidden;
   touch-action: none;
-  background-color: var(--app-bg);
+  background-color: #f5f4f9;
   background-image: radial-gradient(
     circle,
-    color-mix(in srgb, var(--fg) 12%, transparent) 1.3px,
-    transparent 1.3px
+    rgb(124 58 237 / 0.17) 1.4px,
+    transparent 1.5px
   );
+}
+.cv-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(56% 48% at 46% 40%, rgb(139 92 246 / 0.07), transparent 78%),
+    radial-gradient(34% 30% at 85% 18%, rgb(124 58 237 / 0.045), transparent 75%);
 }
 .cv-stage.is-panning {
   cursor: grab;
@@ -805,20 +827,21 @@ defineExpose({
   height: 1px;
   overflow: visible;
 }
-/* 常规连线:蓝色虚线;选中时改紫色实线加粗 */
+/* 常规连线:柔紫虚线;选中或关联时改品牌紫实线 */
 .cv-edge {
   fill: none;
-  stroke: rgb(113 113 122 / 0.75);
-  stroke-width: 2;
-  stroke-dasharray: 8 6;
+  stroke: #a78bfa;
+  stroke-width: 2.2;
+  stroke-dasharray: 7 6;
 }
 .cv-edge--hot {
-  stroke: var(--m-orange);
-  stroke-width: 2.6;
+  stroke: #7c3aed;
+  stroke-width: 2.8;
+  stroke-dasharray: none;
 }
 .cv-edge--sel {
-  stroke: var(--m-orange);
-  stroke-width: 3.5;
+  stroke: #6d28d9;
+  stroke-width: 3.2;
   stroke-dasharray: none;
 }
 .cv-edge-hit {
@@ -832,17 +855,17 @@ defineExpose({
   cursor: grabbing;
 }
 .cv-edge-bend {
-  fill: var(--surface-solid);
-  stroke: var(--m-orange);
+  fill: #fff;
+  stroke: #7c3aed;
   stroke-width: 3;
   pointer-events: none;
-  filter: drop-shadow(0 0 6px var(--accent-glow));
+  filter: drop-shadow(0 0 6px rgb(124 58 237 / 0.35));
 }
 .cv-marquee {
   position: absolute;
-  border: 2px dashed rgb(24 24 27 / 0.5);
-  background: rgb(24 24 27 / 0.08);
+  border: 1.5px solid #7c3aed;
+  background: rgb(124 58 237 / 0.09);
   pointer-events: none;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 </style>
