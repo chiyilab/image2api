@@ -425,7 +425,7 @@ async function copyQqGroup() {
 /* ================= HERO ================= */
 .hero {
   position: relative;
-  padding: 104px 24px 72px;
+  padding: 140px 24px 64px;
 }
 .hero-bg {
   position: absolute;
@@ -1253,7 +1253,7 @@ async function copyQqGroup() {
 @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; translate: none; transition: none; } }
 
 @media (max-width: 960px) {
-  .hero { padding-top: 100px; }
+  .hero { padding-top: 112px; }
   .hero-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 680px; margin-left: auto; margin-right: auto; }
   .deck-card.d1, .deck-card.d3 { margin-top: 0; }
   .art-float { left: 50%; transform: translateX(-50%); bottom: -26px; }
