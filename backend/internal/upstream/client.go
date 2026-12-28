@@ -92,9 +92,6 @@ type RemoteModel struct {
 	RefImages int64 `json:"refImages"`
 	RefVideos int64 `json:"refVideos"`
 	RefAudios int64 `json:"refAudios"`
-	// Combined reference duration caps in seconds; 0 = unlimited.
-	RefVideoSeconds int64 `json:"refVideoSeconds,omitempty"`
-	RefAudioSeconds int64 `json:"refAudioSeconds,omitempty"`
 	// Bound is set by the admin fetch-models endpoint only: true when this
 	// upstream id is already bound to that channel locally. Not omitempty —
 	// the field must round-trip through the admin UI (vivid parity: a missing
@@ -103,6 +100,9 @@ type RemoteModel struct {
 	// Alias echoes the local model id when a saved binding renames it — the
 	// UI prefills the name the admin knows the model by.
 	Alias string `json:"alias,omitempty"`
+	// SpecChanged is set by the admin fetch-models preview when the binding's
+	// tier or duration snapshot differs from the live upstream spec.
+	SpecChanged *bool `json:"specChanged,omitempty"`
 }
 
 // RemoteDuration mirrors the duration spec of a vivid model item. Min/Max are
@@ -121,7 +121,17 @@ type Client struct {
 }
 
 func NewClient() *Client {
-	return &Client{HTTP: &http.Client{Timeout: 30 * time.Minute}}
+	// 不设总超时：NDJSON 流最长可等 3.5 小时，生命周期由调用方 ctx 控制（vivid parity）。
+	return &Client{HTTP: &http.Client{
+		Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			MaxIdleConns:          256,
+			MaxIdleConnsPerHost:   64,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		},
+	}}
 }
 
 func (c *Client) http() *http.Client {
@@ -207,7 +217,12 @@ func (c *Client) Generate(ctx context.Context, baseURL, apiKey string, p GenPara
 // streamOnce performs one /v1/generate call and scans the NDJSON body. It
 // records the upstream jobId into p.JobID as soon as a frame carries it.
 func (c *Client) streamOnce(ctx context.Context, baseURL, apiKey string, p *GenParams, waitSeconds int64, onJobID func(string)) (map[string]any, error) {
-	raw, _ := json.Marshal(p)
+	var raw []byte
+	if p.JobID != "" {
+		raw, _ = json.Marshal(map[string]any{"jobId": p.JobID})
+	} else {
+		raw, _ = json.Marshal(p)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v1/generate", bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
@@ -218,7 +233,10 @@ func (c *Client) streamOnce(ctx context.Context, baseURL, apiKey string, p *GenP
 		waitSeconds = 7200
 	}
 	req.Header.Set("X-Wait-Seconds", fmt.Sprintf("%d", waitSeconds))
-	resp, err := c.http().Do(req)
+	// 307/308 会自动重发 POST 导致重复建单，生成请求禁止跟随重定向。
+	client := *c.http()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
 	if err != nil {
 		if p.JobID == "" {
 			return nil, fmt.Errorf("%w: %s", ErrAmbiguous, sanitizeErr(err))
@@ -243,6 +261,9 @@ func (c *Client) streamOnce(ctx context.Context, baseURL, apiKey string, p *GenP
 			continue
 		}
 		last = frame
+		if job := strings.TrimSpace(str(frame["jobId"])); job != "" && p.JobID != "" && job != p.JobID {
+			return nil, fmt.Errorf("%w: upstream returned a different jobId", ErrInvalid)
+		}
 		if job := strings.TrimSpace(str(frame["jobId"])); job != "" && job != p.JobID {
 			p.JobID = job
 			if onJobID != nil {

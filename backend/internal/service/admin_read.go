@@ -123,8 +123,6 @@ func (s *AdminReadService) ModelsView(ctx context.Context) ([]map[string]any, er
 			"max_reference_audios":  item.MaxReferenceAudios,
 			"duration_min":          item.DurationMin,
 			"duration_max":          item.DurationMax,
-			"max_ref_video_seconds": item.MaxRefVideoSeconds,
-			"max_ref_audio_seconds": item.MaxRefAudioSeconds,
 			"reference_mode":        item.ReferenceMode,
 			"weight":                item.Weight,
 			"generation_count":      item.GenerationCount,

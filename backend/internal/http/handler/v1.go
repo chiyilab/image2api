@@ -73,20 +73,55 @@ var v1ErrorFragments = [][2]string{
 	{"参考素材超过大小上限", "Reference asset exceeds the size limit"},
 	{"参考素材无效", "Invalid reference asset"},
 	{"对象存储不可用", "Object storage unavailable"},
-	{"预签名签发失败", "Failed to create upload URL"},
+	{"预签名签发失败", "Failed to issue presigned URL"},
 	{"无法解密上游密钥", "Failed to decrypt upstream API key"},
+	{"描述过长（≤5000 字）", "Prompt too long (max 5000 characters)"},
+	{"当前模型不支持参考图片", "This model does not support reference images"},
+	{"当前模型不支持参考视频", "This model does not support reference videos"},
+	{"当前模型不支持参考音频", "This model does not support reference audio"},
 }
 
-var v1ErrorPatterns = []struct {
+// v1ErrorPatterns mirror vivid i18n dynamic templates so translated English
+// strings round-trip through vivid's i18n.ReverseDynamic identically.
+var v1ErrorPatterns = func() []struct {
 	re   *regexp.Regexp
 	repl string
-}{
-	{regexp.MustCompile(`参考图最多 (\d+) 个`), "At most ${1} reference images"},
-	{regexp.MustCompile(`参考视频最多 (\d+) 个`), "At most ${1} reference videos"},
-	{regexp.MustCompile(`参考音频最多 (\d+) 个`), "At most ${1} reference audio files"},
-	{regexp.MustCompile(`参考视频总时长 ([\d.]+) 秒超过上限 (\d+) 秒`), "Total reference video duration ${1}s exceeds the ${2}s limit"},
-	{regexp.MustCompile(`参考音频总时长 ([\d.]+) 秒超过上限 (\d+) 秒`), "Total reference audio duration ${1}s exceeds the ${2}s limit"},
-}
+} {
+	patterns := []struct {
+		re   *regexp.Regexp
+		repl string
+	}{
+		{regexp.MustCompile(`参考图片最多 (\d+) 个`), "At most ${1} reference images"},
+		{regexp.MustCompile(`参考图最多 (\d+) 个`), "At most ${1} reference images"},
+		{regexp.MustCompile(`参考视频最多 (\d+) 个`), "At most ${1} reference videos"},
+		{regexp.MustCompile(`参考音频最多 (\d+) 个`), "At most ${1} reference audio files"},
+		{regexp.MustCompile(`参考视频总时长 ([\d.]+) 秒超过上限 (\d+) 秒`), "Total reference video duration ${1}s exceeds the ${2}s limit"},
+		{regexp.MustCompile(`参考音频总时长 ([\d.]+) 秒超过上限 (\d+) 秒`), "Total reference audio duration ${1}s exceeds the ${2}s limit"},
+		{regexp.MustCompile(`参考视频总时长超过上限 (\d+) 秒，超出不足 1 毫秒`), "Total reference video duration exceeds the ${1}s limit by less than 1 ms"},
+		{regexp.MustCompile(`参考音频总时长超过上限 (\d+) 秒，超出不足 1 毫秒`), "Total reference audio duration exceeds the ${1}s limit by less than 1 ms"},
+	}
+	for _, l := range []struct{ zh, en string }{{"图", "image"}, {"视频", "video"}, {"音频", "audio"}} {
+		enRef := `Reference #${1} (` + l.en + `)`
+		unit := "个"
+		if l.zh == "图" {
+			unit = "张"
+		}
+		sizeRE := `第(\d+)` + unit + `参考` + l.zh
+		zhRE := `第(\d+)张参考` + l.zh
+		add := func(zhPat, enRepl string) {
+			patterns = append(patterns, struct {
+				re   *regexp.Regexp
+				repl string
+			}{regexp.MustCompile(zhPat), enRepl})
+		}
+		add(sizeRE+`大小无效，请重新上传`, enRef+` has an invalid size; please re-upload`)
+		add(sizeRE+`大小不能超过 (\d+) MiB`, enRef+` must not exceed ${2} MiB`)
+		add(zhRE+`内容与声明类型不符，请重新上传`, enRef+` content does not match its declared type; please re-upload`)
+		add(zhRE+`已过期，请重新上传`, enRef+` has expired; please re-upload`)
+		add(`无法读取`+zhRE+`的时长，请重新上传`, `Could not read the duration of `+enRef+`; please re-upload`)
+	}
+	return patterns
+}()
 
 // v1ErrorText translates known messages and falls back to English when an
 // untranslated message still contains non-Latin text. English provider wording
@@ -116,6 +151,19 @@ func v1ErrorText(msg, fallback string) string {
 
 // v1Fail maps a service error to the vivid code/HTTP status pair.
 func v1Fail(c *gin.Context, err error) {
+	var rf *service.RefFailureError
+	if errors.As(err, &rf) {
+		detail := gin.H{"code": "4001", "message": v1ErrorText(rf.Msg, "Request failed")}
+		if rf.Reason != "" {
+			detail["reason"] = rf.Reason
+			detail["refKind"] = rf.RefKind
+			if rf.RefIndex > 0 {
+				detail["refIndex"] = rf.RefIndex
+			}
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": detail})
+		return
+	}
 	switch {
 	case errors.Is(err, service.ErrMissingAPIKey), errors.Is(err, service.ErrInvalidAPIKey):
 		v1Err(c, http.StatusUnauthorized, "4011", "Invalid API key")
@@ -124,7 +172,9 @@ func v1Fail(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrInsufficientFunds):
 		v1Err(c, http.StatusBadRequest, "4002", "Insufficient credits")
 	case errors.Is(err, service.ErrConcurrencyFull), errors.Is(err, service.ErrUserConcurrencyFull):
-		v1Err(c, http.StatusTooManyRequests, "4293", "Concurrency limit reached; wait for running jobs to finish")
+		// HTTP 400 + code 4293: vivid's upstream client keys on the body code to
+		// rotate channels, whereas HTTP 429 maps to generic rate-limit retry.
+		v1Err(c, http.StatusBadRequest, "4293", "Concurrency limit reached; wait for running jobs to finish")
 	case errors.Is(err, service.ErrVideoJobNotFound):
 		v1Err(c, http.StatusBadRequest, "4001", "Job not found")
 	case errors.Is(err, service.ErrReferenceTooLarge):

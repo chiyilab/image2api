@@ -13,9 +13,11 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"backend/internal/config"
 	"backend/internal/model"
@@ -64,11 +66,15 @@ var (
 // certainly abuse or a mistake.
 const maxReferenceImageBytes = 20 * 1024 * 1024
 
-// videoGenBudget caps one video render end-to-end (submit + stream + download).
-const videoGenBudget = 30 * time.Minute
+// maxReferenceAVBytes bounds a single decoded reference video/audio blob (40 MiB, vivid parity).
+const maxReferenceAVBytes = 40 * 1024 * 1024
 
-// imageGenBudget caps one image generation end-to-end.
-const imageGenBudget = 8 * time.Minute
+// videoGenBudget caps one video render end-to-end (submit + stream + download),
+// matching vivid's jobVideoTimeout so multi-channel retries aren't cut short.
+const videoGenBudget = 210 * time.Minute
+
+// imageGenBudget caps one image generation end-to-end (vivid jobImageTimeout).
+const imageGenBudget = 40 * time.Minute
 
 // Channel concurrency semantics: 0 = unlimited (the Lua slot script passes
 // max=0 straight through), matching vivid's channel design.
@@ -359,15 +365,13 @@ func (s *V1Service) KeyActive(ctx context.Context, principal *APIPrincipal) bool
 // V1ModelItem is one GET /v1/models entry — identical shape to a vivid
 // upstream's, which is what makes channel model-import work symmetrically.
 type V1ModelItem struct {
-	ID              string      `json:"id"`
-	Kind            string      `json:"kind"`
-	Qualities       []string    `json:"qualities"`
-	Duration        *V1ModelDur `json:"duration,omitempty"`
-	RefImages       int64       `json:"refImages"`
-	RefVideos       int64       `json:"refVideos"`
-	RefAudios       int64       `json:"refAudios"`
-	RefVideoSeconds int64       `json:"refVideoSeconds,omitempty"`
-	RefAudioSeconds int64       `json:"refAudioSeconds,omitempty"`
+	ID        string      `json:"id"`
+	Kind      string      `json:"kind"`
+	Qualities []string    `json:"qualities"`
+	Duration  *V1ModelDur `json:"duration,omitempty"`
+	RefImages int64       `json:"refImages"`
+	RefVideos int64       `json:"refVideos"`
+	RefAudios int64       `json:"refAudios"`
 }
 
 // V1ModelDur exposes a video model's duration capability: options=discrete
@@ -400,14 +404,12 @@ func (s *V1Service) SellableModels(ctx context.Context) ([]V1ModelItem, error) {
 			qualities = []string{}
 		}
 		entry := V1ModelItem{
-			ID:              item.EffectiveName(),
-			Kind:            item.Type,
-			Qualities:       qualities,
-			RefImages:       int64(item.MaxReferenceImages),
-			RefVideos:       int64(item.MaxReferenceVideos),
-			RefAudios:       int64(item.MaxReferenceAudios),
-			RefVideoSeconds: int64(item.MaxRefVideoSeconds),
-			RefAudioSeconds: int64(item.MaxRefAudioSeconds),
+			ID:        item.EffectiveName(),
+			Kind:      item.Type,
+			Qualities: qualities,
+			RefImages: int64(item.MaxReferenceImages),
+			RefVideos: int64(item.MaxReferenceVideos),
+			RefAudios: int64(item.MaxReferenceAudios),
 		}
 		if entry.Qualities == nil {
 			entry.Qualities = []string{}
@@ -528,11 +530,9 @@ type generationParams struct {
 // referenceRequirements is the per-request reference footprint used for
 // channel-capability admission (vivid 4296 semantics).
 type referenceRequirements struct {
-	images       int
-	videos       int
-	audios       int
-	videoSeconds float64
-	audioSeconds float64
+	images int
+	videos int
+	audios int
 }
 
 func (r referenceRequirements) any() bool {
@@ -542,20 +542,14 @@ func (r referenceRequirements) any() bool {
 func referenceRequirementsFromBlobs(blobs [][]byte) referenceRequirements {
 	var out referenceRequirements
 	for _, blob := range blobs {
-		kind, mime := upstream.RefKindMime(blob)
+		kind, _ := upstream.RefKindMime(blob)
 		switch kind {
 		case "image":
 			out.images++
 		case "video":
 			out.videos++
-			if sec, ok := util.MediaDurationSeconds(mime, blob); ok {
-				out.videoSeconds += sec
-			}
 		case "audio":
 			out.audios++
-			if sec, ok := util.MediaDurationSeconds(mime, blob); ok {
-				out.audioSeconds += sec
-			}
 		}
 	}
 	return out
@@ -568,17 +562,9 @@ func channelFitsReferences(c repo.ChannelWithUpstream, req referenceRequirements
 	fitCap := func(count int, capValue *int) bool {
 		return count == 0 || (capValue != nil && *capValue >= count)
 	}
-	fitSeconds := func(total float64, capValue *int) bool {
-		if total <= 0 {
-			return true
-		}
-		return capValue != nil && !refDurationExceedsLocal(total, *capValue)
-	}
 	return fitCap(req.images, c.RefImageMax) &&
 		fitCap(req.videos, c.RefVideoMax) &&
-		fitCap(req.audios, c.RefAudioMax) &&
-		fitSeconds(req.videoSeconds, c.RefVideoSecMax) &&
-		fitSeconds(req.audioSeconds, c.RefAudioSecMax)
+		fitCap(req.audios, c.RefAudioMax)
 }
 
 // routeQuality is the tier used to pick channels; text models are not
@@ -618,14 +604,46 @@ func filterChannelsForReferences(channels []repo.ChannelWithUpstream, req refere
 	return out
 }
 
+// supportsOutputDuration reports whether a binding's duration snapshot accepts
+// secs (vivid parity): unknown (nil mode) matches any; "none" matches none.
+func supportsOutputDuration(c repo.ChannelWithUpstream, secs int64) bool {
+	if secs <= 0 || c.DurationMode == nil {
+		return true
+	}
+	switch *c.DurationMode {
+	case "options":
+		return slices.Contains(c.DurationOptions, secs)
+	case "range":
+		return c.DurationMin != nil && c.DurationMax != nil && secs >= int64(*c.DurationMin) && secs <= int64(*c.DurationMax)
+	default:
+		return false
+	}
+}
+
+func filterChannelsForDuration(channels []repo.ChannelWithUpstream, secs int64) []repo.ChannelWithUpstream {
+	if secs <= 0 {
+		return channels
+	}
+	out := make([]repo.ChannelWithUpstream, 0, len(channels))
+	for _, c := range channels {
+		if supportsOutputDuration(c, secs) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func refDurationToleranceLocal(a, b float64) float64 {
+	return math.Pow(2, -52) * math.Max(1, math.Max(math.Abs(a), math.Abs(b)))
+}
+
 func refDurationExceedsLocal(total float64, limit int) bool {
 	if limit <= 0 {
 		return false
 	}
 	// Same tolerance rule as vivid: exact wall-clock display rounding must not
 	// reject a reference that is mathematically at the cap.
-	eps := math.Pow(2, -52) * math.Max(1, math.Max(math.Abs(total), math.Abs(float64(limit))))
-	return total-float64(limit) > eps
+	return total-float64(limit) > refDurationToleranceLocal(total, float64(limit))
 }
 
 // genResult is what a successful dispatch produces.
@@ -673,6 +691,7 @@ func (s *V1Service) dispatchGenerate(ctx context.Context, eventID string, modelI
 	reqs := referenceRequirementsFromBlobs(p.Refs)
 	if !pinned {
 		channels = filterChannelsForQuality(channels, routeQuality(p.Kind, p.Quality))
+		channels = filterChannelsForDuration(channels, p.DurationSecs)
 		channels = filterChannelsForReferences(channels, reqs)
 	}
 	if len(channels) == 0 {
@@ -1086,6 +1105,9 @@ func (s *V1Service) CreateJob(ctx context.Context, principal *APIPrincipal, in V
 	if strings.TrimSpace(in.Prompt) == "" {
 		return nil, fmt.Errorf("%w: prompt required", ErrUnsupportedParams)
 	}
+	if utf8.RuneCountInString(strings.TrimSpace(in.Prompt)) > 5000 {
+		return nil, fmt.Errorf("%w: 描述过长（≤5000 字）", ErrUnsupportedParams)
+	}
 	quality := strings.TrimSpace(in.Quality)
 	if kind == "text" {
 		sellable := SellableQualities(modelItem)
@@ -1136,7 +1158,7 @@ func (s *V1Service) CreateJob(ctx context.Context, principal *APIPrincipal, in V
 	// Refs: keys must live under the caller's refs/ dir; bytes are fetched now
 	// (existence + caps + duration checks) and re-uploaded to whatever channel
 	// wins the dispatch.
-	refBlobs, refKeys, err := s.resolveJobRefs(ctx, principal, in.Refs, modelItem)
+	refBlobs, refKeys, err := s.resolveJobRefs(ctx, principal, in.Refs, modelItem, durSecs)
 	if err != nil {
 		s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", err.Error())
 		return nil, err
@@ -1148,7 +1170,7 @@ func (s *V1Service) CreateJob(ctx context.Context, principal *APIPrincipal, in V
 	if err != nil {
 		return nil, err
 	}
-	tierChannels := filterChannelsForQuality(candidateChannels, routeQuality(kind, quality))
+	tierChannels := filterChannelsForDuration(filterChannelsForQuality(candidateChannels, routeQuality(kind, quality)), durSecs)
 	if reqs := referenceRequirementsFromBlobs(refBlobs); reqs.any() {
 		if len(filterChannelsForReferences(tierChannels, reqs)) == 0 {
 			s.logRejectedEvent(ctx, kind, modelItem.ID, principal, in.Prompt, "v1", ErrNoCompatibleChannel.Error())
@@ -1313,12 +1335,19 @@ func (s *V1Service) ResumeStaleJob(ctx context.Context, ev repo.StaleEvent) {
 	if ev.UpstreamJob == "" || ev.AccountID == "" {
 		return
 	}
-	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), videoGenBudget)
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), kindGenBudget(ev.Kind))
 	if !s.inflight.TryAdd(ev.ID, cancel) {
 		cancel()
 		return
 	}
 	go s.resumeUpstreamJob(rctx, ev)
+}
+
+func kindGenBudget(kind string) time.Duration {
+	if kind == "video" {
+		return videoGenBudget
+	}
+	return imageGenBudget
 }
 
 func (s *V1Service) resumeUpstreamJob(ctx context.Context, ev repo.StaleEvent) {
@@ -1339,7 +1368,7 @@ func (s *V1Service) resumeUpstreamJob(ctx context.Context, ev repo.StaleEvent) {
 		return
 	}
 	base := strings.TrimRight(ch.BaseURL, "/")
-	resultURL, credits, err := s.up.Generate(ctx, base, apiKey, upstream.GenParams{JobID: ev.UpstreamJob}, int64(videoGenBudget/time.Second), nil)
+	resultURL, credits, err := s.up.Generate(ctx, base, apiKey, upstream.GenParams{JobID: ev.UpstreamJob}, int64(kindGenBudget(ev.Kind)/time.Second), nil)
 	if err != nil {
 		switch upstream.KindOf(err) {
 		case upstream.KindJobFailed, upstream.KindInvalid, upstream.KindAuth:
@@ -1441,9 +1470,22 @@ func validateModelDuration(item *model.ModelConfig, secs int64) error {
 	return nil
 }
 
+// RefFailureError is a reference validation failure carrying vivid's structured
+// metadata (reason / refKind / refIndex) alongside the 4001 unsupported-params code.
+type RefFailureError struct {
+	Reason   string
+	RefKind  string
+	RefIndex int
+	Msg      string
+}
+
+func (e *RefFailureError) Error() string { return ErrUnsupportedParams.Error() + ": " + e.Msg }
+func (e *RefFailureError) Unwrap() error { return ErrUnsupportedParams }
+
 // resolveJobRefs fetches + validates /v1 ref keys. Returns blobs (for channel
-// upload) and the raw keys (for cleanup on job completion).
-func (s *V1Service) resolveJobRefs(ctx context.Context, principal *APIPrincipal, keys []string, modelItem *model.ModelConfig) ([][]byte, []string, error) {
+// upload) and the raw keys (for cleanup on job completion). Reference video/audio
+// total duration is capped by the requested output duration (0 = unlimited, vivid parity).
+func (s *V1Service) resolveJobRefs(ctx context.Context, principal *APIPrincipal, keys []string, modelItem *model.ModelConfig, outputDuration int64) ([][]byte, []string, error) {
 	if len(keys) == 0 {
 		return nil, nil, nil
 	}
@@ -1451,30 +1493,46 @@ func (s *V1Service) resolveJobRefs(ctx context.Context, principal *APIPrincipal,
 		return nil, nil, ErrInvalidAPIKey
 	}
 	uid := principal.User.ID
-	total := len(keys)
-	if cap := totalRefLimit(modelItem); cap > 0 && total > cap {
-		return nil, nil, fmt.Errorf("%w: too many reference files", ErrUnsupportedParams)
+	kinds, seqs, err := validateRefKeyCounts(uid, keys, modelItem)
+	if err != nil {
+		return nil, nil, err
 	}
-	blobs := make([][]byte, 0, total)
-	counts := map[string]int{}
+	blobs := make([][]byte, 0, len(keys))
 	secSum := map[string]float64{}
-	for _, key := range keys {
+	for i, key := range keys {
 		key = strings.TrimSpace(key)
-		if !validRefKey(uid, key) {
-			return nil, nil, fmt.Errorf("%w: 参考素材无效", ErrUnsupportedParams)
+		declared := kinds[i]
+		seq := seqs[i]
+		maxBytes := int64(maxReferenceImageBytes)
+		if declared != "image" {
+			maxBytes = maxReferenceAVBytes
 		}
-		data, err := s.getObjectBytes(ctx, key)
+		data, err := s.getObjectBytesLimit(ctx, key, maxBytes)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%w: 参考素材已过期或不存在", ErrUnsupportedParams)
+			return nil, nil, &RefFailureError{
+				Reason: "reference_expired", RefKind: declared, RefIndex: seq,
+				Msg: fmt.Sprintf("第%d张参考%s已过期，请重新上传", seq, refKindLabel(declared)),
+			}
+		}
+		sizeLabel := refSizeLabelLocal(seq, declared)
+		if len(data) == 0 {
+			return nil, nil, &RefFailureError{
+				Reason: "reference_size_invalid", RefKind: declared, RefIndex: seq,
+				Msg: sizeLabel + "大小无效，请重新上传",
+			}
+		}
+		if int64(len(data)) > maxBytes {
+			return nil, nil, &RefFailureError{
+				Reason: "reference_file_too_large", RefKind: declared, RefIndex: seq,
+				Msg: fmt.Sprintf("%s大小不能超过 %d MiB", sizeLabel, maxBytes/(1<<20)),
+			}
 		}
 		kind, mime := upstream.RefKindMime(data)
-		if kind == "" {
-			return nil, nil, fmt.Errorf("%w: 参考素材格式不支持", ErrUnsupportedParams)
-		}
-		counts[kind]++
-		limit := refLimitFor(modelItem, kind)
-		if counts[kind] > limit {
-			return nil, nil, fmt.Errorf("%w: 参考%s最多 %d 个", ErrUnsupportedParams, refKindLabel(kind), limit)
+		if kind != declared {
+			return nil, nil, &RefFailureError{
+				RefKind: declared, RefIndex: seq,
+				Msg: fmt.Sprintf("第%d张参考%s内容与声明类型不符，请重新上传", seq, refKindLabel(declared)),
+			}
 		}
 		if kind == "video" || kind == "audio" {
 			if sec, ok := util.MediaDurationSeconds(mime, data[:minInt(len(data), 256<<10)]); ok {
@@ -1483,13 +1541,75 @@ func (s *V1Service) resolveJobRefs(ctx context.Context, principal *APIPrincipal,
 		}
 		blobs = append(blobs, data)
 	}
-	if lim := modelItem.MaxRefVideoSeconds; lim > 0 && secSum["video"] > float64(lim) {
-		return nil, nil, fmt.Errorf("%w: 参考视频总时长 %.0f 秒超过上限 %d 秒", ErrUnsupportedParams, secSum["video"], lim)
-	}
-	if lim := modelItem.MaxRefAudioSeconds; lim > 0 && secSum["audio"] > float64(lim) {
-		return nil, nil, fmt.Errorf("%w: 参考音频总时长 %.0f 秒超过上限 %d 秒", ErrUnsupportedParams, secSum["audio"], lim)
+	if outputDuration > 0 && outputDuration <= math.MaxInt32 {
+		lim := int(outputDuration)
+		for _, kind := range []string{"video", "audio"} {
+			if refDurationExceedsLocal(secSum[kind], lim) {
+				return nil, nil, &RefFailureError{
+					Reason: "reference_duration_exceeded", RefKind: kind, RefIndex: 0,
+					Msg: refDurationExceededMsg(kind, secSum[kind], lim),
+				}
+			}
+		}
 	}
 	return blobs, keys, nil
+}
+
+// validateRefKeyCounts validates key ownership/shape and per-kind count caps
+// before touching object storage (vivid validateRefObjects order). Returns the
+// declared kind and 1-based per-kind sequence for each key.
+func validateRefKeyCounts(uid string, keys []string, modelItem *model.ModelConfig) ([]string, []int, error) {
+	kinds := make([]string, len(keys))
+	seqs := make([]int, len(keys))
+	counts := map[string]int{}
+	for i, raw := range keys {
+		key := strings.TrimSpace(raw)
+		if !validRefKey(uid, key) {
+			return nil, nil, fmt.Errorf("%w: 参考素材无效", ErrUnsupportedParams)
+		}
+		kind := strings.Split(strings.TrimPrefix(key, uid+"/refs/"), "/")[0]
+		counts[kind]++
+		limit := refLimitFor(modelItem, kind)
+		if counts[kind] > limit {
+			if limit == 0 {
+				return nil, nil, &RefFailureError{
+					Reason: "reference_model_unsupported", RefKind: kind,
+					Msg: "当前模型不支持参考" + refModelLabel(kind),
+				}
+			}
+			return nil, nil, &RefFailureError{
+				Reason: "reference_count_exceeded", RefKind: kind,
+				Msg: fmt.Sprintf("参考%s最多 %d 个", refModelLabel(kind), limit),
+			}
+		}
+		kinds[i], seqs[i] = kind, counts[kind]
+	}
+	return kinds, seqs, nil
+}
+
+func refModelLabel(kind string) string {
+	if kind == "image" {
+		return "图片"
+	}
+	return refKindLabel(kind)
+}
+
+func refSizeLabelLocal(seq int, kind string) string {
+	unit := "个"
+	if kind == "image" {
+		unit = "张"
+	}
+	return fmt.Sprintf("第%d%s参考%s", seq, unit, refKindLabel(kind))
+}
+
+func refDurationExceededMsg(kind string, total float64, limit int) string {
+	label := refKindLabel(kind)
+	firstMs := float64(limit) + 0.001
+	if firstMs-total > refDurationToleranceLocal(total, firstMs) {
+		return fmt.Sprintf("参考%s总时长超过上限 %d 秒，超出不足 1 毫秒", label, limit)
+	}
+	displayed := strconv.FormatFloat(math.Round(total*1000)/1000, 'f', -1, 64)
+	return fmt.Sprintf("参考%s总时长 %s 秒超过上限 %d 秒", label, displayed, limit)
 }
 
 func refLimitFor(item *model.ModelConfig, kind string) int {
@@ -1542,6 +1662,10 @@ func validRefKey(uid, key string) bool {
 }
 
 func (s *V1Service) getObjectBytes(ctx context.Context, key string) ([]byte, error) {
+	return s.getObjectBytesLimit(ctx, key, maxReferenceImageBytes)
+}
+
+func (s *V1Service) getObjectBytesLimit(ctx context.Context, key string, maxBytes int64) ([]byte, error) {
 	resp, err := s.store.Get(ctx, key, "")
 	if err != nil {
 		return nil, err
@@ -1550,7 +1674,7 @@ func (s *V1Service) getObjectBytes(ctx context.Context, key string) ([]byte, err
 	if resp.StatusCode/100 != 2 {
 		return nil, fmt.Errorf("status %d", resp.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, maxReferenceImageBytes+1))
+	return io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 }
 
 // PresignRefUpload — POST /v1/uploads. Returns the object key + presigned PUT
@@ -1682,7 +1806,7 @@ func (s *V1Service) prepareImage(ctx context.Context, principal *APIPrincipal, i
 			return nil, "", "", 0, fmt.Errorf("%w: quality %q is unpriced or unavailable", ErrUnsupportedParams, resolution)
 		}
 		// Fail fast before charging if no enabled channel offers this tier.
-		if ok, err := s.hasChannelForModel(ctx, modelItem.ID, resolution); err != nil {
+		if ok, err := s.hasChannelForModel(ctx, modelItem.ID, resolution, 0); err != nil {
 			return nil, "", "", 0, err
 		} else if !ok {
 			return nil, "", "", 0, ErrNoProviderAccount
@@ -1760,7 +1884,7 @@ func (s *V1Service) prepareVideo(ctx context.Context, principal *APIPrincipal, i
 		if !strSliceContains(SellableQualities(modelItem), resolution) {
 			return nil, "", "", "", 0, fmt.Errorf("%w: quality %q is unpriced or unavailable", ErrUnsupportedParams, resolution)
 		}
-		if ok, err := s.hasChannelForModel(ctx, modelItem.ID, resolution); err != nil {
+		if ok, err := s.hasChannelForModel(ctx, modelItem.ID, resolution, int64(parseDurationSeconds(duration))); err != nil {
 			return nil, "", "", "", 0, err
 		} else if !ok {
 			return nil, "", "", "", 0, ErrNoProviderAccount
@@ -1780,12 +1904,13 @@ func (s *V1Service) prepareVideo(ctx context.Context, principal *APIPrincipal, i
 
 // hasChannelForModel reports whether at least one enabled channel serves the
 // model at the requested tier — empty tier means any tier (vivid parity).
-func (s *V1Service) hasChannelForModel(ctx context.Context, modelID, quality string) (bool, error) {
+func (s *V1Service) hasChannelForModel(ctx context.Context, modelID, quality string, durationSecs int64) (bool, error) {
 	channels, err := s.channels.ChannelsForModel(ctx, modelID)
 	if err != nil {
 		return false, err
 	}
-	return len(filterChannelsForQuality(channels, quality)) > 0, nil
+	filtered := filterChannelsForDuration(filterChannelsForQuality(channels, quality), durationSecs)
+	return len(filtered) > 0, nil
 }
 
 func (s *V1Service) chargeForModel(ctx context.Context, principal *APIPrincipal, modelItem *model.ModelConfig, kind, resolution, duration string, surcharge float64, charge bool) (float64, error) {

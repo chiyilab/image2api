@@ -519,8 +519,6 @@ func modelPreset(m model.ModelConfig) gin.H {
 		"max_audios":           m.MaxReferenceAudios,
 		"max_reference_videos": m.MaxReferenceVideos,
 		"max_reference_audios": m.MaxReferenceAudios,
-		"max_video_seconds":    m.MaxRefVideoSeconds,
-		"max_audio_seconds":    m.MaxRefAudioSeconds,
 		"reference_mode":       m.ReferenceMode,
 		"image_to_image":       m.ImageToImage,
 		"description":          m.Name,

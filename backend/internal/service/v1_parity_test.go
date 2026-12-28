@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"testing"
 
 	"backend/internal/model"
@@ -49,18 +50,15 @@ func TestSellableQualitiesKindRules(t *testing.T) {
 }
 
 func TestChannelFitsReferences(t *testing.T) {
-	i2, v1, vsec10, a0, asec0 := 2, 1, 10, 0, 0
+	i2, v1, a0 := 2, 1, 0
 	compatible := repo.ChannelWithUpstream{
-		RefImageMax: &i2, RefVideoMax: &v1, RefVideoSecMax: &vsec10,
-		RefAudioMax: &a0, RefAudioSecMax: &asec0,
+		RefImageMax: &i2, RefVideoMax: &v1, RefAudioMax: &a0,
 	}
-	req := referenceRequirements{images: 2, videos: 1, videoSeconds: 9.999999999999998}
-	if !channelFitsReferences(compatible, req) {
-		t.Fatal("compatible channel rejected within duration tolerance")
+	if !channelFitsReferences(compatible, referenceRequirements{images: 2, videos: 1}) {
+		t.Fatal("compatible channel rejected within count caps")
 	}
-	req.videoSeconds = 10.1
-	if channelFitsReferences(compatible, req) {
-		t.Fatal("channel accepted video seconds above its cap")
+	if channelFitsReferences(compatible, referenceRequirements{videos: 1, audios: 1}) {
+		t.Fatal("channel accepted audio refs when audio cap is 0")
 	}
 	legacy := repo.ChannelWithUpstream{}
 	if channelFitsReferences(legacy, referenceRequirements{images: 1}) {
@@ -68,6 +66,65 @@ func TestChannelFitsReferences(t *testing.T) {
 	}
 	if !channelFitsReferences(legacy, referenceRequirements{}) {
 		t.Fatal("reference-free request should not require capability snapshots")
+	}
+}
+
+func TestOutputDurationChannelFilter(t *testing.T) {
+	strp := func(s string) *string { return &s }
+	intp := func(v int) *int { return &v }
+	chans := []repo.ChannelWithUpstream{
+		{UpstreamModel: "options", DurationMode: strp("options"), DurationOptions: []int64{5, 10}},
+		{UpstreamModel: "range", DurationMode: strp("range"), DurationMin: intp(4), DurationMax: intp(12)},
+		{UpstreamModel: "none", DurationMode: strp("none")},
+		{UpstreamModel: "legacy"},
+	}
+	got := filterChannelsForDuration(chans, 10)
+	if len(got) != 3 || got[0].UpstreamModel != "options" || got[1].UpstreamModel != "range" || got[2].UpstreamModel != "legacy" {
+		t.Fatalf("duration 10 filter = %+v", got)
+	}
+	if got := filterChannelsForDuration(chans, 0); len(got) != len(chans) {
+		t.Fatalf("zero duration must not filter, got %d", len(got))
+	}
+}
+
+func TestChannelDurationUnion(t *testing.T) {
+	strp := func(s string) *string { return &s }
+	intp := func(v int) *int { return &v }
+	existing := &model.ModelConfig{Type: "video", Durations: jsonArray([]string{"8s"})}
+	bindings := []model.ChannelModel{
+		{DurationMode: strp("options"), DurationOptions: jsonArray([]int64{10, 5, 5})},
+		{DurationMode: nil}, // legacy binding → merge existing options
+	}
+	d := channelDuration("video", existing, bindings)
+	if d == nil || d.Mode != "options" || len(d.Options) != 3 || d.Options[0] != 5 || d.Options[1] != 8 || d.Options[2] != 10 {
+		t.Fatalf("options union = %+v", d)
+	}
+	onlyRange := []model.ChannelModel{
+		{DurationMode: strp("range"), DurationMin: intp(4), DurationMax: intp(10)},
+		{DurationMode: strp("range"), DurationMin: intp(6), DurationMax: intp(15)},
+	}
+	dr := channelDuration("video", &model.ModelConfig{Type: "video"}, onlyRange)
+	if dr == nil || dr.Mode != "range" || *dr.Min != 4 || *dr.Max != 15 {
+		t.Fatalf("range union = %+v", dr)
+	}
+}
+
+func TestValidateRefKeyCountsAndDurationMsg(t *testing.T) {
+	m := &model.ModelConfig{MaxReferenceImages: 1, MaxReferenceVideos: 1, MaxReferenceAudios: 0}
+	_, _, err := validateRefKeyCounts("u1", []string{"u1/refs/audio/a.wav"}, m)
+	var rf *RefFailureError
+	if !errors.As(err, &rf) || rf.Reason != "reference_model_unsupported" || rf.RefKind != "audio" {
+		t.Fatalf("expected model unsupported audio failure, got %v (%+v)", err, rf)
+	}
+	_, _, err = validateRefKeyCounts("u1", []string{"u1/refs/image/a.png", "u1/refs/image/b.png"}, m)
+	if !errors.As(err, &rf) || rf.Reason != "reference_count_exceeded" || rf.Msg != "参考图片最多 1 个" {
+		t.Fatalf("expected count exceeded failure, got %v (%+v)", err, rf)
+	}
+	if got := refDurationExceededMsg("video", 4.0005, 4); got != "参考视频总时长超过上限 4 秒，超出不足 1 毫秒" {
+		t.Fatalf("less-than-1ms msg = %q", got)
+	}
+	if got := refDurationExceededMsg("video", 5.25, 4); got != "参考视频总时长 5.25 秒超过上限 4 秒" {
+		t.Fatalf("over-limit msg = %q", got)
 	}
 }
 

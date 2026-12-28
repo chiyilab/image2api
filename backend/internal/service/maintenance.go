@@ -33,21 +33,21 @@ type MaintenanceService struct {
 
 func NewMaintenanceService(events *repo.EventRepository, users *repo.UserRepository, settings *repo.SiteSettingRepository, store *storage.Client, v1 *V1Service, showcase *repo.ShowcaseRepository, orders *repo.OrderRepository) *MaintenanceService {
 	return &MaintenanceService{
-		events:       events,
-		users:        users,
-		settings:     settings,
-		store:        store,
-		v1:           v1,
-		showcase:     showcase,
-		orders:       orders,
-		interval:     60 * time.Second,
-		stalePending: 600 * time.Second,
-		// 视频比图片慢得多，单条执行预算就是 30 分钟（videoGenBudget），用图片的
-		// 10 分钟去扫会在它出片前判死并退款。
-		stalePendingVid: 30 * time.Minute,
-		// 带上游 jobId 的逾期任务先尝试续等而不是判死；超过 3 小时总时限
-		// （vivid 同款）才放弃走判死退款。
-		maxResumeAge:    3 * time.Hour,
+		events:   events,
+		users:    users,
+		settings: settings,
+		store:    store,
+		v1:       v1,
+		showcase: showcase,
+		orders:   orders,
+		interval: 60 * time.Second,
+		// 逾期清扫必须晚于单任务执行预算（图片 40 分钟 / 视频 210 分钟），
+		// 否则会在上游仍在出片时杀掉本地 goroutine 并退款。
+		stalePending:    imageGenBudget + 5*time.Minute,
+		stalePendingVid: videoGenBudget + 5*time.Minute,
+		// 带上游 jobId 的逾期任务先尝试续等而不是判死；超过最大执行预算
+		// 再加 30 分钟余量才放弃走判死退款。
+		maxResumeAge:    videoGenBudget + 30*time.Minute,
 		mediaPruneEvery: 60 * time.Second,
 	}
 }

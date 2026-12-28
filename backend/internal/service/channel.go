@@ -500,15 +500,13 @@ func (s *ChannelService) applyChannelCatalog(ctx context.Context, chRepo *repo.C
 // spec (alias = upstream id).
 func normalizeRemoteModel(m upstream.RemoteModel) (ChannelModelSpec, error) {
 	spec := ChannelModelSpec{
-		ID:              m.ID,
-		Kind:            m.Kind,
-		Qualities:       m.Qualities,
-		Duration:        m.Duration,
-		RefImages:       m.RefImages,
-		RefVideos:       m.RefVideos,
-		RefAudios:       m.RefAudios,
-		RefVideoSeconds: m.RefVideoSeconds,
-		RefAudioSeconds: m.RefAudioSeconds,
+		ID:        m.ID,
+		Kind:      m.Kind,
+		Qualities: m.Qualities,
+		Duration:  m.Duration,
+		RefImages: m.RefImages,
+		RefVideos: m.RefVideos,
+		RefAudios: m.RefAudios,
 	}
 	if err := validateSpecBasics(&spec); err != nil {
 		return spec, err
@@ -553,12 +551,6 @@ func validateSpecBasics(spec *ChannelModelSpec) error {
 		if v.n < 0 || v.n > 99 {
 			return fmt.Errorf("%s上限需在 0-99 之间", v.name)
 		}
-	}
-	if spec.RefVideoSeconds < 0 {
-		spec.RefVideoSeconds = 0
-	}
-	if spec.RefAudioSeconds < 0 {
-		spec.RefAudioSeconds = 0
 	}
 	return nil
 }
@@ -640,6 +632,10 @@ func (s *ChannelService) Delete(ctx context.Context, id string) error {
 		if _, err := chRepo.GetForUpdate(ctx, id); err != nil {
 			return err
 		}
+		modelIDs, err := chRepo.ModelIDsByChannel(ctx, id)
+		if err != nil {
+			return err
+		}
 		if err := chRepo.DeleteBindingsByChannel(ctx, id); err != nil {
 			return err
 		}
@@ -650,7 +646,7 @@ func (s *ChannelService) Delete(ctx context.Context, id string) error {
 		if n == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		return nil
+		return refreshChannelModelSpecs(ctx, chRepo, repo.NewModelRepository(tx), modelIDs)
 	})
 }
 
@@ -684,6 +680,10 @@ func (s *ChannelService) FetchModels(ctx context.Context, d FetchModelsDto) ([]u
 	if err != nil {
 		return nil, err
 	}
+	specByUpstream := make(map[string]ChannelModelSpec, len(catalog.specs))
+	for _, sp := range catalog.specs {
+		specByUpstream[sp.ID] = sp
+	}
 	for _, b := range bindings {
 		upstreamID := b.UpstreamModel
 		if upstreamID == "" {
@@ -700,10 +700,70 @@ func (s *ChannelService) FetchModels(ctx context.Context, d FetchModelsDto) ([]u
 			if b.ModelID != upstreamID && items[i].Alias == "" {
 				items[i].Alias = b.ModelID
 			}
+			if sp, ok := specByUpstream[upstreamID]; ok && bindingSpecChanged(b, sp) {
+				changed := true
+				items[i].SpecChanged = &changed
+			}
 			break
 		}
 	}
 	return items, nil
+}
+
+// bindingSpecChanged compares the stored binding snapshot with the live upstream
+// spec (vivid 9b294d9: tier or duration mismatch flags specChanged for preview).
+func bindingSpecChanged(b model.ChannelModel, sp ChannelModelSpec) bool {
+	if !sp.defaultTextTier && !slices.Equal(repo.JSONStrings(b.Qualities), sp.Qualities) {
+		return true
+	}
+	mode, lo, hi, opts := normalizedDurationSnapshot(sp.Kind, sp.Duration)
+	if b.DurationMode == nil || *b.DurationMode != mode {
+		return true
+	}
+	if derefInt(b.DurationMin) != lo || derefInt(b.DurationMax) != hi {
+		return true
+	}
+	return !slices.Equal(jsonIntsOf(b.DurationOptions), opts)
+}
+
+func normalizedDurationSnapshot(kind string, d *upstream.RemoteDuration) (string, int64, int64, []int64) {
+	if kind != "video" || d == nil {
+		return "none", 0, 0, nil
+	}
+	switch d.Mode {
+	case "options":
+		return "options", 0, 0, d.Options
+	case "range":
+		return "range", derefInt64(d.Min), derefInt64(d.Max), nil
+	default:
+		return "none", 0, 0, nil
+	}
+}
+
+func derefInt(p *int) int64 {
+	if p == nil {
+		return 0
+	}
+	return int64(*p)
+}
+
+func int64PtrOf(p *int) *int64 {
+	if p == nil {
+		return nil
+	}
+	v := int64(*p)
+	return &v
+}
+
+func jsonIntsOf(raw datatypes.JSON) []int64 {
+	if len(raw) == 0 {
+		return nil
+	}
+	var out []int64
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	return out
 }
 
 // PurgeOrphanModels sweeps model_configs rows left over from the provider era:
@@ -732,16 +792,14 @@ func (s *ChannelService) PurgeOrphanModels(ctx context.Context) (int, error) {
 // ChannelModelSpec is one model the admin ticks for import (same shape as the
 // upstream /v1/models item plus an optional local alias).
 type ChannelModelSpec struct {
-	ID              string                   `json:"id"`
-	Alias           string                   `json:"alias"`
-	Kind            string                   `json:"kind"`
-	Qualities       []string                 `json:"qualities"`
-	Duration        *upstream.RemoteDuration `json:"duration,omitempty"`
-	RefImages       int64                    `json:"refImages"`
-	RefVideos       int64                    `json:"refVideos"`
-	RefAudios       int64                    `json:"refAudios"`
-	RefVideoSeconds int64                    `json:"refVideoSeconds,omitempty"`
-	RefAudioSeconds int64                    `json:"refAudioSeconds,omitempty"`
+	ID        string                   `json:"id"`
+	Alias     string                   `json:"alias"`
+	Kind      string                   `json:"kind"`
+	Qualities []string                 `json:"qualities"`
+	Duration  *upstream.RemoteDuration `json:"duration,omitempty"`
+	RefImages int64                    `json:"refImages"`
+	RefVideos int64                    `json:"refVideos"`
+	RefAudios int64                    `json:"refAudios"`
 	// defaultTextTier marks a text model whose upstream omitted quality tiers;
 	// the local placeholder tier must not overwrite an admin's single tier.
 	defaultTextTier bool
@@ -884,23 +942,18 @@ func linkModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRe
 		// the merged values here would incorrectly let every channel inherit the
 		// union of all channels' capabilities (breaking 4296 admission and
 		// per-tier dispatch).
-		bindRefImages, bindRefVideos, bindRefAudios := spec.RefImages, spec.RefVideos, spec.RefAudios
-		bindRefVideoSeconds, bindRefAudioSeconds := spec.RefVideoSeconds, spec.RefAudioSeconds
-		bindQualities := slices.Clone(spec.Qualities)
-		videoSeconds := bindRefVideoSeconds
-		if bindRefVideos == 0 {
-			videoSeconds = 0
-		}
-		audioSeconds := bindRefAudioSeconds
-		if bindRefAudios == 0 {
-			audioSeconds = 0
-		}
 		caps := model.ChannelModel{
-			RefImageMax: intPtr(int(bindRefImages)), RefVideoMax: intPtr(int(bindRefVideos)),
-			RefVideoSecMax: intPtr(int(videoSeconds)), RefAudioMax: intPtr(int(bindRefAudios)),
-			RefAudioSecMax: intPtr(int(audioSeconds)),
-			Qualities: jsonArray(bindQualities),
+			RefImageMax: intPtr(int(spec.RefImages)), RefVideoMax: intPtr(int(spec.RefVideos)),
+			RefAudioMax: intPtr(int(spec.RefAudios)),
+			Qualities:   jsonArray(slices.Clone(spec.Qualities)),
 		}
+		mode, lo, hi, opts := normalizedDurationSnapshot(spec.Kind, spec.Duration)
+		caps.DurationMode = &mode
+		if mode == "range" {
+			loI, hiI := int(lo), int(hi)
+			caps.DurationMin, caps.DurationMax = &loI, &hiI
+		}
+		caps.DurationOptions = jsonArray(opts)
 		if existing == nil {
 			// 首个渠道导入：模型规格即上游规格，无需合并。
 			patch := modelPatchFromSpec(spec, nil)
@@ -934,7 +987,7 @@ func linkModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRe
 			return 0, 0, fmt.Errorf("model %s: %w", localID, berr)
 		}
 		previous := repo.JSONStrings(existing.Resolutions)
-		spec = mergeSpecWithExisting(existing, spec, unionChannelQualities(previous, bindings))
+		spec = mergeSpecWithExisting(existing, spec, unionChannelQualities(previous, bindings), bindings)
 		// vivid 86857f4：只保留“同步前已在且仍在并集中”的档位定价；被上游移除的
 		// 档位价格随同步清除（代理价同规则），恢复上架需重新定价。
 		patch := modelPatchFromSpec(spec, existing)
@@ -1021,45 +1074,104 @@ func pruneSyncedTierPrices(patch map[string]any, existing *model.ModelConfig, sy
 }
 
 // mergeSpecWithExisting unions capabilities across channels sharing one local
-// model code (vivid mergeModelSpec parity): quality tiers come precomputed as
-// the cross-channel union (caller's job — they can shrink when upstream drops
-// them), reference caps take the larger value, and duration merging only
-// happens when both sides use the same mode — incompatible modes keep the
-// existing configuration instead of guessing.
-func mergeSpecWithExisting(local *model.ModelConfig, spec ChannelModelSpec, qualities []string) ChannelModelSpec {
+// model code (vivid mergeModelSpec parity): quality tiers and duration come from
+// the cross-channel binding snapshots; reference count caps take the max.
+func mergeSpecWithExisting(local *model.ModelConfig, spec ChannelModelSpec, qualities []string, bindings []model.ChannelModel) ChannelModelSpec {
 	spec.Qualities = qualities
 	spec.RefImages = maxInt64(int64(local.MaxReferenceImages), spec.RefImages)
 	spec.RefVideos = maxInt64(int64(local.MaxReferenceVideos), spec.RefVideos)
 	spec.RefAudios = maxInt64(int64(local.MaxReferenceAudios), spec.RefAudios)
-	spec.RefVideoSeconds = maxInt64(int64(local.MaxRefVideoSeconds), spec.RefVideoSeconds)
-	spec.RefAudioSeconds = maxInt64(int64(local.MaxRefAudioSeconds), spec.RefAudioSeconds)
-	if spec.Kind != "video" {
-		return spec
-	}
-	existingDur := existingDuration(local)
-	if existingDur == nil || spec.Duration == nil {
-		// 一侧没有时长配置：以有的一方为准；都有/都没有则维持传入值。
-		if spec.Duration == nil {
-			spec.Duration = existingDur
-		}
-		return spec
-	}
-	if existingDur.Mode != spec.Duration.Mode {
-		// 模式冲突保留本地已有配置，不猜测换算。
-		spec.Duration = existingDur
-		return spec
-	}
-	switch existingDur.Mode {
-	case "options":
-		spec.Duration = &upstream.RemoteDuration{Mode: "options", Options: mergeInt64s(existingDur.Options, spec.Duration.Options)}
-	case "range":
-		spec.Duration = &upstream.RemoteDuration{
-			Mode: "range",
-			Min:  minInt64Ptr(existingDur.Min, spec.Duration.Min),
-			Max:  maxInt64Ptr(existingDur.Max, spec.Duration.Max),
-		}
-	}
+	spec.Duration = channelDuration(spec.Kind, local, bindings)
 	return spec
+}
+
+// channelDuration derives the published duration spec from binding snapshots
+// (vivid channelDuration parity): range spans [min(lo), max(hi)], options union
+// is sorted+compacted; mixed modes keep range when it is the published mode or
+// no discrete options exist; legacy bindings without snapshot keep existing
+// durations merged in so nothing is silently dropped before the next sync.
+func channelDuration(kind string, existing *model.ModelConfig, bindings []model.ChannelModel) *upstream.RemoteDuration {
+	if kind != "video" {
+		return nil
+	}
+	var options []int64
+	var lo, hi *int64
+	unknown := false
+	for _, b := range bindings {
+		if b.DurationMode == nil {
+			unknown = true
+			continue
+		}
+		switch *b.DurationMode {
+		case "options":
+			options = append(options, jsonIntsOf(b.DurationOptions)...)
+		case "range":
+			lo = minInt64Ptr(lo, int64PtrOf(b.DurationMin))
+			hi = maxInt64Ptr(hi, int64PtrOf(b.DurationMax))
+		}
+	}
+	existingDur := existingDuration(existing)
+	existingRange := existingDur != nil && existingDur.Mode == "range"
+	if unknown && existingDur != nil {
+		switch existingDur.Mode {
+		case "options":
+			options = append(options, existingDur.Options...)
+		case "range":
+			lo = minInt64Ptr(lo, existingDur.Min)
+			hi = maxInt64Ptr(hi, existingDur.Max)
+		}
+	}
+	if lo != nil && hi != nil && (existingRange || len(options) == 0) {
+		return &upstream.RemoteDuration{Mode: "range", Min: lo, Max: hi}
+	}
+	if len(options) > 0 {
+		slices.Sort(options)
+		return &upstream.RemoteDuration{Mode: "options", Options: slices.Compact(options)}
+	}
+	return existingDur
+}
+
+// refreshChannelModelSpecs recomputes a model's tier union, duration union and
+// pruned tier prices after bindings were removed (e.g. channel deletion). Models
+// with no remaining bindings keep their settings (vivid refreshChannelModelSpecs).
+func refreshChannelModelSpecs(ctx context.Context, chRepo *repo.ChannelRepository, modelRepo *repo.ModelRepository, modelIDs []string) error {
+	seen := make(map[string]bool, len(modelIDs))
+	for _, id := range modelIDs {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		existing, err := modelRepo.GetAny(ctx, id)
+		if errors.Is(err, gorm.ErrRecordNotFound) || existing == nil {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		bindings, err := chRepo.BindingsForModel(ctx, id)
+		if err != nil {
+			return fmt.Errorf("channel: read remaining bindings for %s: %w", id, err)
+		}
+		if len(bindings) == 0 {
+			continue
+		}
+		qualities := unionChannelQualities(repo.JSONStrings(existing.Resolutions), bindings)
+		spec := ChannelModelSpec{
+			Kind: existing.Type, Qualities: qualities,
+			Duration:  channelDuration(existing.Type, existing, bindings),
+			RefImages: int64(existing.MaxReferenceImages), RefVideos: int64(existing.MaxReferenceVideos),
+			RefAudios: int64(existing.MaxReferenceAudios),
+		}
+		patch := modelPatchFromSpec(spec, existing)
+		pruned := pruneSyncedTierPrices(patch, existing, qualities)
+		if modelSpecUnchanged(existing, spec) && pruned == 0 {
+			continue
+		}
+		if _, err := modelRepo.UpdateAny(ctx, existing.ID, patch); err != nil {
+			return fmt.Errorf("channel: refresh model specs for %s: %w", id, err)
+		}
+	}
+	return nil
 }
 
 // existingDuration derives the stored video duration spec from the local row:
@@ -1161,9 +1273,7 @@ func modelSpecUnchanged(m *model.ModelConfig, spec ChannelModelSpec) bool {
 	}
 	if int64(m.MaxReferenceImages) != spec.RefImages ||
 		int64(m.MaxReferenceVideos) != spec.RefVideos ||
-		int64(m.MaxReferenceAudios) != spec.RefAudios ||
-		int64(m.MaxRefVideoSeconds) != spec.RefVideoSeconds ||
-		int64(m.MaxRefAudioSeconds) != spec.RefAudioSeconds {
+		int64(m.MaxReferenceAudios) != spec.RefAudios {
 		return false
 	}
 	// The derived fields the patch writes when refs are accepted.
@@ -1211,13 +1321,11 @@ func strSlicesEqual(a, b []string) bool {
 // re-import.
 func modelPatchFromSpec(spec ChannelModelSpec, existing *model.ModelConfig) map[string]any {
 	patch := map[string]any{
-		"type":                  spec.Kind,
-		"resolutions":           jsonArray(spec.Qualities),
-		"max_reference_images":  spec.RefImages,
-		"max_reference_videos":  spec.RefVideos,
-		"max_reference_audios":  spec.RefAudios,
-		"max_ref_video_seconds": spec.RefVideoSeconds,
-		"max_ref_audio_seconds": spec.RefAudioSeconds,
+		"type":                 spec.Kind,
+		"resolutions":          jsonArray(spec.Qualities),
+		"max_reference_images": spec.RefImages,
+		"max_reference_videos": spec.RefVideos,
+		"max_reference_audios": spec.RefAudios,
 	}
 	if spec.RefImages+spec.RefVideos+spec.RefAudios > 0 {
 		patch["reference_mode"] = "asset"
@@ -1257,8 +1365,6 @@ func applySpec(m *model.ModelConfig, patch map[string]any) {
 	m.MaxReferenceImages = int(specInt(patch, "max_reference_images"))
 	m.MaxReferenceVideos = int(specInt(patch, "max_reference_videos"))
 	m.MaxReferenceAudios = int(specInt(patch, "max_reference_audios"))
-	m.MaxRefVideoSeconds = int(specInt(patch, "max_ref_video_seconds"))
-	m.MaxRefAudioSeconds = int(specInt(patch, "max_ref_audio_seconds"))
 	if v, ok := patch["reference_mode"].(string); ok {
 		m.ReferenceMode = v
 	}

@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"strings"
 	"time"
@@ -22,15 +23,18 @@ func NewChannelRepository(db *gorm.DB) *ChannelRepository {
 // ChannelWithUpstream pairs a channel row with the upstream model name a
 // binding carries — the shape dispatch needs in one fetch.
 type ChannelWithUpstream struct {
-	Channel        model.Channel
-	UpstreamModel  string
-	RefImageMax    *int
-	RefVideoMax    *int
-	RefVideoSecMax *int
-	RefAudioMax    *int
-	RefAudioSecMax *int
+	Channel       model.Channel
+	UpstreamModel string
+	RefImageMax   *int
+	RefVideoMax   *int
+	RefAudioMax   *int
 	// Qualities is the channel's own tier snapshot; nil = unknown (matches any).
 	Qualities []string
+	// Duration snapshot; nil DurationMode = legacy unknown (matches any).
+	DurationMode    *string
+	DurationMin     *int
+	DurationMax     *int
+	DurationOptions []int64
 }
 
 func (r *ChannelRepository) List(ctx context.Context) ([]model.Channel, error) {
@@ -96,15 +100,16 @@ func (r *ChannelRepository) Bindings(ctx context.Context, channelID string) ([]m
 func (r *ChannelRepository) Bind(ctx context.Context, channelID, modelID, upstreamModel string, caps model.ChannelModel) error {
 	row := model.ChannelModel{
 		ChannelID: channelID, ModelID: modelID, UpstreamModel: upstreamModel,
-		RefImageMax: caps.RefImageMax, RefVideoMax: caps.RefVideoMax, RefVideoSecMax: caps.RefVideoSecMax,
-		RefAudioMax: caps.RefAudioMax, RefAudioSecMax: caps.RefAudioSecMax,
-		Qualities: caps.Qualities,
+		RefImageMax: caps.RefImageMax, RefVideoMax: caps.RefVideoMax,
+		RefAudioMax: caps.RefAudioMax, Qualities: caps.Qualities,
+		DurationMode: caps.DurationMode, DurationMin: caps.DurationMin,
+		DurationMax: caps.DurationMax, DurationOptions: caps.DurationOptions,
 	}
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "channel_id"}, {Name: "model_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
-			"upstream_model", "ref_image_max", "ref_video_max", "ref_video_sec_max",
-			"ref_audio_max", "ref_audio_sec_max", "qualities", "updated_at",
+			"upstream_model", "ref_image_max", "ref_video_max", "ref_audio_max", "qualities",
+			"duration_mode", "duration_min", "duration_max", "duration_options", "updated_at",
 		}),
 	}).Create(&row).Error
 }
@@ -126,17 +131,19 @@ func (r *ChannelRepository) DeleteBindingsByModel(ctx context.Context, modelID s
 func (r *ChannelRepository) ForModel(ctx context.Context, modelID string) ([]ChannelWithUpstream, error) {
 	var rows []struct {
 		model.Channel
-		UpstreamModel  string `gorm:"column:upstream_model"`
-		RefImageMax    *int   `gorm:"column:ref_image_max"`
-		RefVideoMax    *int   `gorm:"column:ref_video_max"`
-		RefVideoSecMax *int   `gorm:"column:ref_video_sec_max"`
-		RefAudioMax    *int   `gorm:"column:ref_audio_max"`
-		RefAudioSecMax *int   `gorm:"column:ref_audio_sec_max"`
-		Qualities      string `gorm:"column:qualities"`
+		UpstreamModel   string         `gorm:"column:upstream_model"`
+		RefImageMax     *int           `gorm:"column:ref_image_max"`
+		RefVideoMax     *int           `gorm:"column:ref_video_max"`
+		RefAudioMax     *int           `gorm:"column:ref_audio_max"`
+		Qualities       sql.NullString `gorm:"column:qualities"`
+		DurationMode    *string        `gorm:"column:duration_mode"`
+		DurationMin     *int           `gorm:"column:duration_min"`
+		DurationMax     *int           `gorm:"column:duration_max"`
+		DurationOptions sql.NullString `gorm:"column:duration_options"`
 	}
 	err := r.db.WithContext(ctx).
 		Table("channels").
-		Select("channels.*, channel_models.upstream_model, channel_models.ref_image_max, channel_models.ref_video_max, channel_models.ref_video_sec_max, channel_models.ref_audio_max, channel_models.ref_audio_sec_max, channel_models.qualities").
+		Select("channels.*, channel_models.upstream_model, channel_models.ref_image_max, channel_models.ref_video_max, channel_models.ref_audio_max, channel_models.qualities, channel_models.duration_mode, channel_models.duration_min, channel_models.duration_max, channel_models.duration_options").
 		Joins("JOIN channel_models ON channel_models.channel_id = channels.id").
 		Where("channel_models.model_id = ? AND channels.enabled = ?", modelID, true).
 		Order("channels.id asc").
@@ -148,9 +155,10 @@ func (r *ChannelRepository) ForModel(ctx context.Context, modelID string) ([]Cha
 	for _, row := range rows {
 		out = append(out, ChannelWithUpstream{
 			Channel: row.Channel, UpstreamModel: row.UpstreamModel,
-			RefImageMax: row.RefImageMax, RefVideoMax: row.RefVideoMax, RefVideoSecMax: row.RefVideoSecMax,
-			RefAudioMax: row.RefAudioMax, RefAudioSecMax: row.RefAudioSecMax,
-			Qualities: jsonStringsOrNil(row.Qualities),
+			RefImageMax: row.RefImageMax, RefVideoMax: row.RefVideoMax, RefAudioMax: row.RefAudioMax,
+			Qualities:    jsonStringsOrNil(row.Qualities.String),
+			DurationMode: row.DurationMode, DurationMin: row.DurationMin, DurationMax: row.DurationMax,
+			DurationOptions: jsonIntsOrNil(row.DurationOptions.String),
 		})
 	}
 	return out, nil
@@ -162,17 +170,19 @@ func (r *ChannelRepository) ForModel(ctx context.Context, modelID string) ([]Cha
 func (r *ChannelRepository) ForModelAnyState(ctx context.Context, modelID string) ([]ChannelWithUpstream, error) {
 	var rows []struct {
 		model.Channel
-		UpstreamModel  string `gorm:"column:upstream_model"`
-		RefImageMax    *int   `gorm:"column:ref_image_max"`
-		RefVideoMax    *int   `gorm:"column:ref_video_max"`
-		RefVideoSecMax *int   `gorm:"column:ref_video_sec_max"`
-		RefAudioMax    *int   `gorm:"column:ref_audio_max"`
-		RefAudioSecMax *int   `gorm:"column:ref_audio_sec_max"`
-		Qualities      string `gorm:"column:qualities"`
+		UpstreamModel   string         `gorm:"column:upstream_model"`
+		RefImageMax     *int           `gorm:"column:ref_image_max"`
+		RefVideoMax     *int           `gorm:"column:ref_video_max"`
+		RefAudioMax     *int           `gorm:"column:ref_audio_max"`
+		Qualities       sql.NullString `gorm:"column:qualities"`
+		DurationMode    *string        `gorm:"column:duration_mode"`
+		DurationMin     *int           `gorm:"column:duration_min"`
+		DurationMax     *int           `gorm:"column:duration_max"`
+		DurationOptions sql.NullString `gorm:"column:duration_options"`
 	}
 	err := r.db.WithContext(ctx).
 		Table("channels").
-		Select("channels.*, channel_models.upstream_model, channel_models.ref_image_max, channel_models.ref_video_max, channel_models.ref_video_sec_max, channel_models.ref_audio_max, channel_models.ref_audio_sec_max, channel_models.qualities").
+		Select("channels.*, channel_models.upstream_model, channel_models.ref_image_max, channel_models.ref_video_max, channel_models.ref_audio_max, channel_models.qualities, channel_models.duration_mode, channel_models.duration_min, channel_models.duration_max, channel_models.duration_options").
 		Joins("JOIN channel_models ON channel_models.channel_id = channels.id").
 		Where("channel_models.model_id = ?", modelID).
 		Order("channels.id asc").
@@ -184,9 +194,10 @@ func (r *ChannelRepository) ForModelAnyState(ctx context.Context, modelID string
 	for _, row := range rows {
 		out = append(out, ChannelWithUpstream{
 			Channel: row.Channel, UpstreamModel: row.UpstreamModel,
-			RefImageMax: row.RefImageMax, RefVideoMax: row.RefVideoMax, RefVideoSecMax: row.RefVideoSecMax,
-			RefAudioMax: row.RefAudioMax, RefAudioSecMax: row.RefAudioSecMax,
-			Qualities: jsonStringsOrNil(row.Qualities),
+			RefImageMax: row.RefImageMax, RefVideoMax: row.RefVideoMax, RefAudioMax: row.RefAudioMax,
+			Qualities:    jsonStringsOrNil(row.Qualities.String),
+			DurationMode: row.DurationMode, DurationMin: row.DurationMin, DurationMax: row.DurationMax,
+			DurationOptions: jsonIntsOrNil(row.DurationOptions.String),
 		})
 	}
 	return out, nil
@@ -288,6 +299,17 @@ func jsonStringsOrNil(raw string) []string {
 		return nil
 	}
 	var out []string
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+func jsonIntsOrNil(raw string) []int64 {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var out []int64
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
 		return nil
 	}

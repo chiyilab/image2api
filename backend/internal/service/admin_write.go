@@ -410,8 +410,6 @@ func (s *AdminWriteService) CreateModel(ctx context.Context, body map[string]any
 		MaxReferenceImages:  intValue(body["max_reference_images"]),
 		MaxReferenceVideos:  intValue(body["max_reference_videos"]),
 		MaxReferenceAudios:  intValue(body["max_reference_audios"]),
-		MaxRefVideoSeconds:  intValue(body["max_ref_video_seconds"]),
-		MaxRefAudioSeconds:  intValue(body["max_ref_audio_seconds"]),
 		ReferenceMode:       defaultString(strings.TrimSpace(stringValue(body["reference_mode"])), "none"),
 		Weight:              intValue(body["weight"]),
 		CreatedAt:           time.Now(),
@@ -503,12 +501,6 @@ func (s *AdminWriteService) UpdateModel(ctx context.Context, modelID string, bod
 	}
 	if _, ok := body["duration_max"]; ok {
 		patch["duration_max"] = intValue(body["duration_max"])
-	}
-	if _, ok := body["max_ref_video_seconds"]; ok {
-		patch["max_ref_video_seconds"] = intValue(body["max_ref_video_seconds"])
-	}
-	if _, ok := body["max_ref_audio_seconds"]; ok {
-		patch["max_ref_audio_seconds"] = intValue(body["max_ref_audio_seconds"])
 	}
 	if _, ok := body["weight"]; ok {
 		patch["weight"] = intValue(body["weight"])

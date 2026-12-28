@@ -147,12 +147,8 @@ type ModelConfig struct {
 	MaxReferenceImages int `gorm:"not null;default:0"`
 	// Per-kind reference caps for upstreams that accept video/audio refs.
 	// 0 = that kind is not accepted.
-	MaxReferenceVideos int `gorm:"not null;default:0"`
-	MaxReferenceAudios int `gorm:"not null;default:0"`
-	// MaxRefVideoSeconds/MaxRefAudioSeconds cap the combined duration of
-	// reference videos/audios. 0 = unlimited.
-	MaxRefVideoSeconds int    `gorm:"not null;default:0"`
-	MaxRefAudioSeconds int    `gorm:"not null;default:0"`
+	MaxReferenceVideos int    `gorm:"not null;default:0"`
+	MaxReferenceAudios int    `gorm:"not null;default:0"`
 	ReferenceMode      string `gorm:"size:32;not null;default:'none'"`
 	// Weight controls display order in the model dropdown / admin list: higher
 	// weight floats to the top (matches ShowcaseItem.Weight semantics). Ties fall
@@ -224,17 +220,21 @@ type ChannelModel struct {
 	// channels; dispatch must use these binding-level values so a request only
 	// goes to a channel that can accept every reference in it. NULL means the
 	// binding predates capability snapshots and is treated as unknown.
-	RefImageMax    *int `gorm:"column:ref_image_max"`
-	RefVideoMax    *int `gorm:"column:ref_video_max"`
-	RefVideoSecMax *int `gorm:"column:ref_video_sec_max"`
-	RefAudioMax    *int `gorm:"column:ref_audio_max"`
-	RefAudioSecMax *int `gorm:"column:ref_audio_sec_max"`
+	RefImageMax *int `gorm:"column:ref_image_max"`
+	RefVideoMax *int `gorm:"column:ref_video_max"`
+	RefAudioMax *int `gorm:"column:ref_audio_max"`
 	// Qualities is this channel's own tier snapshot from the last sync. The model
 	// row carries the union across all channels; NULL means unknown (predates
 	// the snapshot feature) and matches every tier until the next sync.
 	Qualities datatypes.JSON `gorm:"type:jsonb"`
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// Duration snapshot for this binding (vivid parity): mode "options" | "range"
+	// | "none"; NULL DurationMode = legacy binding without snapshot (unknown).
+	DurationMode    *string        `gorm:"column:duration_mode;size:16"`
+	DurationMin     *int           `gorm:"column:duration_min"`
+	DurationMax     *int           `gorm:"column:duration_max"`
+	DurationOptions datatypes.JSON `gorm:"column:duration_options;type:jsonb"`
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 type SiteSetting struct {
