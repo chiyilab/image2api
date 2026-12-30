@@ -24,15 +24,15 @@ video {
      Drives the app chrome (rails/header) and the public marketing pages.
      The `.dark` class on <html> flips these to the dark values below.
      Text over generated images keeps a literal text-white (handled in markup). */
-  --app-bg: #f3f3f6;                    /* clean neutral paper — lets white cards pop */
+  --app-bg: #f7f7f9;                    /* v3 clean paper — lets white cards pop */
   --fg: #14131a;                        /* primary heading/text */
   --fg-2: rgb(24 21 36 / 0.66);         /* body / secondary */
   --fg-3: rgb(24 21 36 / 0.48);         /* muted */
   --fg-faint: rgb(24 21 36 / 0.36);     /* labels / hints */
   --surface: rgb(255 255 255 / 0.9);   /* frosted card on page bg */
   --surface-solid: #ffffff;             /* opaque version where blur is unwanted */
-  --surface-2: rgb(24 21 36 / 0.045);   /* subtle inset panel (counter cells) */
-  --hairline: rgb(24 21 36 / 0.1);      /* faint borders / separators */
+  --surface-2: #f3f3f5;                 /* v3 subtle inset panel */
+  --hairline: #e9e8ee;                  /* v3 borders / separators */
   --hover: rgb(24 24 27 / 0.06);       /* hover wash — violet tint */
   /* ink = the hairline edge color; shadow-ink = the soft shadow tint.
      Kept under their legacy names so existing markup keeps working — only the
@@ -167,21 +167,21 @@ html:not(.dark) .theme-text :is([class*="text-teal-300"], [class*="text-teal-200
    the scoped `.x[data-v-*]` rules. Dark mode keeps the scoped look (gated on
    :not(.dark)). */
 html:not(.dark) .theme-text :is(.fp, .pg, .filter-pill, .kind-btn, .preset-btn, .opt, .chip-x, .ro-chip) {
-  color: var(--fg-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline);
+  color: #57555f; background: #fff; box-shadow: inset 0 0 0 1px #e9e8ee;
 }
 html:not(.dark) .theme-text :is(.fp, .pg, .filter-pill, .kind-btn, .preset-btn, .opt, .chip-x):hover {
-  color: var(--fg); background: var(--hover);
+  color: #14131a; background: #f3f3f5;
 }
-/* 行内操作图标按钮：白底灰边，悬停浅灰加深描边 */
+/* 行内操作图标按钮：白底灰边，悬停浅紫 */
 html:not(.dark) .theme-text .act {
-  color: var(--fg-3); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--hairline);
+  color: #57555f; background: #fff; box-shadow: inset 0 0 0 1px #e9e8ee;
 }
 html:not(.dark) .theme-text .act:hover {
-  color: var(--accent-fg); background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.28);
+  color: #6d28d9; background: rgba(124, 58, 237, 0.08); box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.28);
 }
 html:not(.dark) .theme-text :is(.fp-on, .pg-on, .seg-on, .opt-on) {
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%); color: #fff;
-  box-shadow: 0 4px 14px -3px rgb(124 58 237 / 0.42), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  background: #7c3aed; color: #fff;
+  box-shadow: 0 4px 12px -4px rgba(124, 58, 237, 0.45);
 }
 /* Tag chips (TagInput) — near-white orange text is unreadable on white; keep
    the tint but switch the label to dark ink. */
@@ -379,27 +379,27 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: poi
    Tailwind hover utilities and the light-mode white rescue. */
 .theme-text .card table thead {
   background: #fbfbfc;
-  border-bottom: 1px solid rgb(24 24 27 / 0.08);
+  border-bottom: 1px solid #e9e8ee;
 }
-/* 表头统一：各页曾分别写 10px/11px、tracking 0.2em/0.04em——收拢到同一规格。 */
+/* 表头统一：v3 紧凑规范 */
 .theme-text .card table thead :is(th, td) {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   letter-spacing: 0.03em;
-  color: rgb(24 24 27 / 0.46);
-  padding-top: 12px;
-  padding-bottom: 12px;
+  color: #918f9a;
+  padding-top: 11px;
+  padding-bottom: 11px;
   line-height: 1.4;
   white-space: nowrap;
 }
-.theme-text .card table tbody tr { transition: background-color 0.14s ease; }
-.theme-text .card table tbody tr:hover { background-color: #f9f9fc; }
+.theme-text .card table tbody tr { transition: background-color 0.14s ease; border-color: #e9e8ee; }
+.theme-text .card table tbody tr:hover { background-color: #faf9fd; }
 .theme-text .card table tbody tr:last-child { border-bottom: 0; }
 /* 多选表格的选中行高亮（行加 .row-on） */
 .theme-text .card table tbody tr.row-on { background-color: var(--accent-softer); }
 .theme-text .card table tbody tr.row-on:hover { background-color: var(--accent-soft); }
 /* 表体单元格基线：统一 13px 字号 + 次要色，数字/名称列各自覆盖 */
-.theme-text .card table tbody td { color: var(--fg-2); font-size: 13px; }
+.theme-text .card table tbody td { color: var(--fg-2); font-size: 13px; border-color: #e9e8ee; }
 .theme-text .card table tbody tr.row-on td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 
 /* ── 空占位：图标块 + 文案，全站表格/卡片共用 ── */
@@ -494,8 +494,8 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: poi
   .card {
     @apply rounded-2xl;
     background: #fff;
-    border: 1px solid rgb(24 24 27 / 0.07);
-    box-shadow: 0 1px 2px rgb(24 24 27 / 0.03), 0 12px 32px -22px rgb(24 24 27 / 0.16), inset 0 1px 0 #fff;
+    border: 1px solid #e9e8ee;
+    box-shadow: 0 1px 2px rgb(20 19 26 / 0.025), 0 12px 28px -22px rgb(20 19 26 / 0.12);
   }
 
   /* buttons — each variant is self-contained (Tailwind v4 can't @apply a custom class) */

@@ -58,20 +58,19 @@ onMounted(load)
       </div>
       <div class="page-actions">
         <button @click="load" class="refresh-btn" title="刷新" aria-label="刷新"><Icon name="refresh" :size="18" /></button>
+        <button @click="openNew" class="btn-primary h-[38px] px-4 shrink-0"><Icon name="plus" class="w-4 h-4" /> 新增分组</button>
       </div>
     </div>
-
-    <div class="page-bar"><button @click="openNew" class="btn-primary shrink-0"><Icon name="plus" class="w-4 h-4" /> 新增分组</button></div>
 
     <div class="card overflow-hidden">
       <table class="w-full text-sm">
         <thead>
-          <tr class="text-[10px] uppercase tracking-[0.2em] text-white/40 border-b border-white/[0.06]">
-            <th class="text-left px-5 py-3 font-medium">名称</th>
-            <th class="text-right px-3 py-3 font-medium">并发上限</th>
-            <th class="text-right px-3 py-3 font-medium">用户数</th>
-            <th class="text-left px-3 py-3 font-medium">默认注册</th>
-            <th class="text-right px-3 py-3 font-medium">操作</th>
+          <tr>
+            <th class="text-left px-5">名称</th>
+            <th class="text-right px-3">并发上限</th>
+            <th class="text-right px-3">用户数</th>
+            <th class="text-left px-3">默认注册</th>
+            <th class="text-right px-5">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -80,20 +79,20 @@ onMounted(load)
             <span class="empty-ico"><Icon name="layers" class="w-6 h-6" /></span>
             <span class="empty-text">还没有分组</span>
           </div></td></tr>
-          <tr v-for="g in items" :key="g.id" class="border-b border-white/[0.04] hover:bg-white/[0.03] transition-colors">
-            <td class="px-5 py-3.5 align-middle text-sm font-medium text-white/90">{{ g.name }}</td>
+          <tr v-for="g in items" :key="g.id" class="border-b transition-colors">
+            <td class="px-5 py-3.5 align-middle text-sm font-semibold text-[var(--fg)]">{{ g.name }}</td>
             <td class="px-3 py-3.5 align-middle text-right tabular-nums">
-              <span v-if="g.max_concurrency > 0" class="text-white/85">{{ g.max_concurrency }}</span>
-              <span v-else class="text-emerald-600">不限制</span>
+              <span v-if="g.max_concurrency > 0" class="text-[var(--fg)] font-semibold">{{ g.max_concurrency }}</span>
+              <span v-else class="text-emerald-600 font-semibold">不限制</span>
             </td>
-            <td class="px-3 py-3.5 align-middle text-right tabular-nums text-white/70">{{ g.user_count }}</td>
+            <td class="px-3 py-3.5 align-middle text-right tabular-nums">{{ g.user_count }}</td>
             <td class="px-3 py-3.5 align-middle">
-              <span v-if="g.is_default" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium bg-rose-500/10 text-rose-600 ring-1 ring-rose-500/25">
-                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> 默认
+              <span v-if="g.is_default" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-violet-500/10 text-violet-700">
+                <span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span> 默认
               </span>
               <button v-else @click="setDefault(g)" class="btn-soft text-xs">设为默认</button>
             </td>
-            <td class="px-3 py-3.5 align-middle text-right whitespace-nowrap">
+            <td class="px-5 py-3.5 align-middle text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1">
                 <button @click="openEdit(g)" class="act" title="编辑"><Icon name="config" class="w-3.5 h-3.5" /></button>
                 <button @click="del(g)" :disabled="g.is_default" class="act danger disabled:opacity-30 disabled:cursor-not-allowed" :title="g.is_default ? '默认分组不可删除' : '删除'"><Icon name="trash" class="w-3.5 h-3.5" /></button>
@@ -105,19 +104,19 @@ onMounted(load)
     </div>
 
     <!-- add / edit modal -->
-    <div v-if="editing" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center p-4 overflow-y-auto" @click.self="editing = null">
+    <div v-if="editing" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] flex items-start justify-center p-4 overflow-y-auto" @click.self="editing = null">
       <div class="card !shadow-2xl my-12 w-full max-w-sm">
-        <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
-          <h2 class="text-sm font-semibold">{{ editing.id ? '编辑分组' : '新增分组' }}</h2>
-          <button @click="editing = null" class="text-white/40 hover:text-white"><Icon name="close" class="w-5 h-5" /></button>
+        <div class="px-5 py-4 border-b border-[var(--hairline)] flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[var(--fg)]">{{ editing.id ? '编辑分组' : '新增分组' }}</h2>
+          <button @click="editing = null" class="text-[var(--fg-3)] hover:text-[var(--fg)]"><Icon name="close" class="w-5 h-5" /></button>
         </div>
         <div class="p-5 space-y-3">
           <div>
-            <label class="block text-xs text-white/55 mb-1.5">名称</label>
+            <label class="block text-xs font-semibold text-[var(--fg-3)] mb-1.5">名称</label>
             <input v-model="editing.name" class="field" placeholder="如:VIP 并发 / 试用" />
           </div>
           <div>
-            <label class="block text-xs text-white/55 mb-1.5">并发上限 <span class="text-white/35">(0 = 不限制)</span></label>
+            <label class="block text-xs font-semibold text-[var(--fg-3)] mb-1.5">并发上限 <span class="text-[var(--fg-faint)]">(0 = 不限制)</span></label>
             <input v-model.number="editing.max_concurrency" type="number" min="0" class="field" />
           </div>
           <div class="flex justify-end gap-2 pt-1">

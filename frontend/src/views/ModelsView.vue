@@ -309,12 +309,12 @@ onMounted(loadModels)
   background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
   transition: transform 0.18s;
 }
-.listing-switch.on { background: #10b981; box-shadow: inset 0 0 0 1px rgb(16 185 129 / 0.3); }
+.listing-switch.on { background: linear-gradient(135deg, #8b5cf6, #7c3aed); box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.3); }
 .listing-switch.on span { transform: translateX(1.08rem); }
 .listing-switch.blocked { opacity: 0.45; cursor: not-allowed; }
 .listing-switch:not(.blocked):hover { box-shadow: inset 0 0 0 1px rgb(24 24 27 / 0.24); }
 .block-tip { font-size: 10px; font-weight: 700; color: #b45309; white-space: nowrap; }
-.kind-text { background: rgb(24 24 27 / 0.07); color: #27272a; }
+.kind-text { background: #f3f3f5; color: #57555f; box-shadow: inset 0 0 0 1px #e9e8ee; }
 
 /* --- compact square icon button for the actions column --- */
 .act {

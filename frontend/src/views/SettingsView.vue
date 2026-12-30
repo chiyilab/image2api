@@ -79,6 +79,15 @@ async function clearKey() {
 const pwdForm = ref({ current: '', next: '', confirm: '' })
 const pwdSubmitting = ref(false)
 const pwdError = ref('')
+const pwdRules = computed(() => {
+  const s = pwdForm.value.next || ''
+  return [
+    { ok: s.length >= 8 && s.length <= 24, label: '8–24 位' },
+    { ok: /[A-Z]/.test(s) && /[a-z]/.test(s), label: '大小写字母' },
+    { ok: /\d/.test(s), label: '数字' },
+    { ok: /[()~!@#$%^&*\-_=|{}\[\]:;'<>.,?/]/.test(s), label: '符号' },
+  ]
+})
 async function changePwd() {
   pwdError.value = ''
   if (!pwdForm.value.current) { pwdError.value = '请输入当前密码'; return }
@@ -228,9 +237,15 @@ async function recharge() {
 
     <!-- ===== 账户信息 ===== -->
     <section class="card p-6">
-      <div class="sec-head">
-        <span class="sec-ico"><Icon name="accounts" :size="16" /></span>
-        <h3>账户信息</h3>
+      <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
+        <div class="sec-head">
+          <span class="sec-ico"><Icon name="accounts" :size="16" /></span>
+          <h3>账户信息</h3>
+        </div>
+        <div class="flex items-center gap-3 text-xs font-semibold">
+          <router-link to="/orders" class="text-[color:var(--fg-3)] hover:text-violet-600 transition-colors">充值订单 →</router-link>
+          <router-link to="/user" class="text-violet-600 hover:underline">去画图 →</router-link>
+        </div>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-5">
         <div class="st-item">
@@ -282,7 +297,9 @@ async function recharge() {
           <div v-else class="rounded-xl border border-dashed border-[color:var(--hairline)] px-4 py-5 text-center text-xs text-[color:var(--fg-faint)]">
             还没有 Key — 点下面的「生成」按钮自动生成
           </div>
-          <p v-if="apiKey" class="text-[11px] text-amber-600 mt-2">⚠ 完整 Key 仅显示这一次，请立刻复制保存。</p>
+          <p v-if="apiKey" class="mt-2.5 rounded-lg bg-violet-50 border border-violet-200/70 px-3 py-2 text-[11.5px] font-medium text-violet-800">
+            ⚠ 完整 Key 仅显示这一次，请立刻点击右侧「复制」保存。
+          </p>
           <div class="mt-3 flex gap-2">
             <button @click="generateKey" class="btn-primary">{{ hasKey ? '重新生成' : '生成 Key' }}</button>
             <button v-if="hasKey" @click="clearKey" class="btn-danger-soft">清除</button>
@@ -376,6 +393,11 @@ async function recharge() {
         <div class="mt-4 space-y-3">
           <input v-model="pwdForm.current" type="password" placeholder="当前密码" autocomplete="current-password" class="field" />
           <input v-model="pwdForm.next" type="password" placeholder="新密码（8-24 位，含大小写 / 数字 / 符号）" autocomplete="new-password" class="field" />
+          <div v-if="pwdForm.next" class="flex flex-wrap gap-1.5">
+            <span v-for="r in pwdRules" :key="r.label" class="pwd-chip" :class="{ ok: r.ok }">
+              <Icon v-if="r.ok" name="check" :size="11" />{{ r.label }}
+            </span>
+          </div>
           <input v-model="pwdForm.confirm" type="password" placeholder="再次输入新密码" autocomplete="new-password" class="field" />
           <p v-if="pwdError" class="text-xs text-rose-600">{{ pwdError }}</p>
           <button @click="changePwd" :disabled="pwdSubmitting" class="btn-primary w-full !py-2.5">{{ pwdSubmitting ? '提交中…' : '更新密码' }}</button>
@@ -412,10 +434,16 @@ async function recharge() {
 .sec-ico {
   width: 34px; height: 34px; flex: none; border-radius: 10px;
   display: grid; place-items: center;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  color: var(--fg-2);
+  background: var(--accent-soft);
+  color: var(--accent-fg);
 }
+.pwd-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 22px; padding: 0 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600;
+  background: var(--surface-2); color: var(--fg-3);
+}
+.pwd-chip.ok { background: rgba(34, 197, 94, 0.12); color: #15803d; }
 .st-label { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--fg-faint); margin-bottom: 9px; }
 .st-value { font-size: 14.5px; font-weight: 600; color: var(--fg); line-height: 1.5; }
 .st-num { font-variant-numeric: tabular-nums; }
@@ -457,5 +485,10 @@ async function recharge() {
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .amt:hover { color: var(--fg); background: var(--hover); }
-.amt-on { background: var(--btn-solid-bg); color: var(--btn-solid-fg); box-shadow: none; }
+.amt-on {
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 6px 14px -4px rgba(124, 58, 237, 0.45);
+}
 </style>

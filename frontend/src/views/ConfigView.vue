@@ -1,9 +1,24 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { marked } from 'marked'
 import { api, jsonBody } from '../api'
 import { site, applyFavicon } from '../site'
 import TagInput from '../components/TagInput.vue'
 import Logo from '../components/Logo.vue'
+import Icon from '../components/Icon.vue'
+
+// ---- tabs ----
+const TABS = [
+  { id: 'all', label: '全部设置' },
+  { id: 'site', label: '网站' },
+  { id: 'auth', label: '注册与登录' },
+  { id: 'mail', label: '邮件与验证' },
+  { id: 'pay', label: '支付与积分' },
+  { id: 'feature', label: '公告与功能' },
+  { id: 'ops', label: '代理与留存' },
+]
+const activeTab = ref('all')
+const showSec = (...tabs) => activeTab.value === 'all' || tabs.includes(activeTab.value)
 
 // ---- logs (retention window) ----
 const logsCfg = reactive({ retention_days: 30 })
@@ -158,7 +173,9 @@ async function saveDeai() {
 
 // ---- announcement (公告, markdown; re-pops for users who haven't seen edits) ----
 const ann = reactive({ content: '' })
-const annBusy = ref(false); const annSaved = ref(false)
+const annBusy = ref(false); const annSaved = ref(false); const annPreview = ref(false)
+marked.setOptions({ breaks: true, gfm: true })
+const annHtml = computed(() => marked.parse((ann.content || '').trim() || '暂无公告内容'))
 async function loadAnnouncement() {
   const r = await api('/settings/announcement')
   if (r.ok && r.data) ann.content = r.data.content || ''
@@ -316,14 +333,39 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
         <p class="page-sub">网站、支付、注册、邮件、代理等全站设置</p>
       </div>
       <div class="page-actions">
-
+        <span class="cfg-pill" :class="smtpConfigured ? 'ok' : ''">
+          <i class="dot"></i>{{ smtpConfigured ? 'SMTP 已配置' : 'SMTP 未配置' }}
+        </span>
+        <span class="cfg-pill" :class="pay.enabled ? 'ok' : ''">
+          <i class="dot"></i>{{ pay.enabled ? '支付已开启' : '支付已关闭' }}
+        </span>
+        <span class="cfg-pill" :class="proxy.proxy.trim() ? 'pu' : ''">
+          {{ proxy.proxy.trim() ? '已配置代理' : '上游直连' }}
+        </span>
       </div>
     </div>
+
+    <!-- 分类页签（v3） -->
+    <div class="cfg-tabs-wrap">
+      <div class="cfg-tabs" role="tablist" aria-label="系统配置分类">
+        <button v-for="t in TABS" :key="t.id" type="button" role="tab"
+                :aria-selected="activeTab === t.id"
+                class="cfg-tab" :class="{ on: activeTab === t.id }"
+                @click="activeTab = t.id">
+          {{ t.label }}
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
     <!-- site -->
-    <div class="card p-5">
+    <div v-if="showSec('site')" class="card p-5">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">网站</h2>
-        <span v-if="siteSaved" class="text-xs text-emerald-600">已保存 ✓</span>
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="spark" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">网站</h2>
+        </div>
+        <span v-if="siteSaved" class="saved-badge">已保存 ✓</span>
       </div>
       <div class="space-y-3">
         <label class="row">
@@ -331,59 +373,50 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
           <input v-model="siteForm.title" placeholder="Vivid" class="txt" />
         </label>
         <div class="row">
-          <span><span class="lbl">Logo</span><span class="hint">侧栏 / 公开页头部 / 浏览器标签的 Logo。点击或拖拽图片到下图替换,点「保存设置」后才上传到存储(替换会自动删旧图)。下图当前显示的就是默认 Logo。</span></span>
-          <div class="flex items-center gap-3">
+          <span><span class="lbl">Logo</span><span class="hint">侧栏 / 公开页头部 / 浏览器标签的 Logo。点击或拖拽图片替换，点「保存设置」后上传。</span></span>
+          <div class="flex items-center gap-2.5 shrink-0">
             <div @click="pickLogo" @drop="onLogoDrop" @dragover.prevent="logoDragOver = true" @dragleave="logoDragOver = false"
                  title="点击或拖拽图片替换"
-                 class="w-16 h-16 rounded-xl grid place-items-center overflow-hidden shrink-0 cursor-pointer transition-all"
-                 :class="logoDragOver ? 'ring-2 ring-sky-500/25 bg-sky-50/40' : ''">
+                 class="w-16 h-16 rounded-xl grid place-items-center overflow-hidden shrink-0 cursor-pointer border border-dashed border-[var(--hairline)] transition-all hover:border-violet-400"
+                 :class="logoDragOver ? 'ring-2 ring-violet-500/35 bg-violet-50/60 border-violet-400' : ''">
               <img v-if="logoPreview" :src="logoPreview" class="w-full h-full object-cover" />
               <Logo v-else :size="64" class="w-full h-full" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <button type="button" @click="pickLogo" class="btn-soft !h-7 !px-2.5 !text-[11px]">替换</button>
+              <button v-if="logoPreview" type="button" @click="clearLogo" class="btn-ghost !h-7 !px-2 !text-[11px] text-rose-500 hover:bg-rose-50">恢复默认</button>
             </div>
             <input ref="logoInput" type="file" accept="image/*" class="hidden" @change="onLogoInput" />
           </div>
         </div>
         <p v-if="siteErr" class="text-xs text-rose-500 -mt-1">{{ siteErr }}</p>
         <label class="row">
-          <span><span class="lbl">子标题</span><span class="hint">首页 Hero 大标题下方那句话。留空则显示默认:「把脑海里的画面写成一句话,GPT、Gemini、Firefly、Flux 等顶级模型替你变成图像与视频。」</span></span>
+          <span><span class="lbl">子标题</span><span class="hint">首页 Hero 大标题下方那句话。留空则显示默认宣传语。</span></span>
           <input v-model="siteForm.subtitle" placeholder="留空 = 默认那句宣传语" class="txt" />
         </label>
-        <label class="row">
-          <span><span class="lbl">联系 QQ</span><span class="hint">QQ 号(显示用)。留空则不显示该项。</span></span>
-          <input v-model="siteForm.qq" placeholder="1114639355" class="txt" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">QQ 链接</span><span class="hint">加好友链接(qm.qq.com/...)。填了则「关于」里的 QQ 可点击、新标签打开。</span></span>
-          <input v-model="siteForm.qq_link" placeholder="https://qm.qq.com/q/ItgCcNA7ac" class="txt" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">QQ 群</span><span class="hint">交流群号(显示用)。留空则不显示。</span></span>
-          <input v-model="siteForm.qq_group" placeholder="1106849765" class="txt" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">QQ 群链接</span><span class="hint">加群链接(qm.qq.com/...)。填了则「关于」里的 QQ 群可点击、新标签打开。</span></span>
-          <input v-model="siteForm.qq_group_link" placeholder="https://qm.qq.com/q/976LeMFoHu" class="txt" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">联系邮箱</span><span class="hint">首页「联系我们」里可点击发邮件。留空则不显示。</span></span>
-          <input v-model="siteForm.email" placeholder="vividairun@gmail.com" class="txt" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">商店地址</span><span class="hint">充值/购买页链接,首页「联系我们」里展示为"前往充值商店"。留空则不显示。</span></span>
-          <input v-model="siteForm.shop" placeholder="https://pay.ldxp.cn/shop/chiyi" class="txt" />
-        </label>
+        <div class="grid sm:grid-cols-2 gap-3 pt-1">
+          <div><label class="flbl">联系 QQ</label><input v-model="siteForm.qq" placeholder="1114639355" class="field" /></div>
+          <div><label class="flbl">QQ 链接</label><input v-model="siteForm.qq_link" placeholder="https://qm.qq.com/..." class="field" /></div>
+          <div><label class="flbl">QQ 群</label><input v-model="siteForm.qq_group" placeholder="1106849765" class="field" /></div>
+          <div><label class="flbl">QQ 群链接</label><input v-model="siteForm.qq_group_link" placeholder="https://qm.qq.com/..." class="field" /></div>
+          <div><label class="flbl">联系邮箱</label><input v-model="siteForm.email" placeholder="vividairun@gmail.com" class="field" /></div>
+          <div><label class="flbl">商店地址</label><input v-model="siteForm.shop" placeholder="https://pay.ldxp.cn/..." class="field" /></div>
+        </div>
       </div>
       <div class="mt-4 flex items-center gap-3">
         <button @click="saveSite" :disabled="siteBusy || !siteForm.title.trim()" class="btn-primary">{{ siteBusy ? '保存中…' : '保存设置' }}</button>
-        <span v-if="!siteForm.title.trim()" class="text-xs text-slate-400">请输入主标题</span>
+        <span v-if="!siteForm.title.trim()" class="text-xs text-[var(--fg-3)]">请输入主标题</span>
       </div>
     </div>
 
     <!-- registration -->
-    <div class="card p-5">
+    <div v-if="showSec('auth')" class="card p-5">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">注册与登录</h2>
-        <span v-if="regSaved" class="text-xs text-emerald-600">已保存 ✓</span>
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="accounts" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">注册与登录</h2>
+        </div>
+        <span v-if="regSaved" class="saved-badge">已保存 ✓</span>
       </div>
       <div class="space-y-3">
         <label class="row">
@@ -391,23 +424,17 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
           <input type="checkbox" v-model="reg.open" class="sw" />
         </label>
         <label class="row" :class="!smtpConfigured && 'opacity-50'">
-          <span><span class="lbl">注册/找回需要邮箱验证码</span><span class="hint">启用后注册、找回密码需输入邮件发送的验证码。<b v-if="!smtpConfigured">需先在下方配置并保存 SMTP 才能开启。</b></span></span>
+          <span><span class="lbl">注册/找回需要邮箱验证码</span><span class="hint">启用后注册、找回密码需输入邮件发送的验证码。<b v-if="!smtpConfigured">需先配置并保存 SMTP 才能开启。</b></span></span>
           <input type="checkbox" v-model="reg.email_code" :disabled="!smtpConfigured" class="sw" />
         </label>
         <label class="row" :class="!reg.email_code && 'opacity-50'">
           <span><span class="lbl">支持找回密码</span><span class="hint">凭邮箱+邮件验证码重置。<b v-if="!reg.email_code">需先开启「邮箱验证码」才能启用。</b></span></span>
-          <!-- When email_code is off, password reset is effectively disabled
-               regardless of the stored flag (the auth endpoint gates it the
-               same way). Reflect that by showing the switch off — but keep
-               the stored value untouched so re-enabling email_code restores
-               the user's prior preference. -->
           <input type="checkbox"
                  :checked="reg.email_code && reg.allow_password_reset"
                  :disabled="!reg.email_code"
                  @change="reg.allow_password_reset = $event.target.checked"
                  class="sw" />
         </label>
-        <!-- Stack the tag input under the label so the chips have room -->
         <div class="row !block !border-b-0">
           <div class="mb-2">
             <span class="lbl">允许的邮箱后缀</span><br />
@@ -418,88 +445,130 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
       </div>
       <div class="mt-4 flex items-center gap-3">
         <button @click="saveReg" :disabled="regBusy" class="btn-primary">{{ regBusy ? '保存中…' : '保存设置' }}</button>
-        <span v-if="!domains.length" class="text-xs text-slate-400">未设置后缀 = 不限制邮箱域名</span>
+        <span v-if="!domains.length" class="text-xs text-[var(--fg-3)]">未设置后缀 = 不限制邮箱域名</span>
       </div>
     </div>
 
     <!-- SMTP -->
-    <div class="card p-5">
+    <div v-if="showSec('mail')" class="card p-5">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">邮件服务 (SMTP)</h2>
-        <span v-if="smtpSaved" class="text-xs text-emerald-600">已保存 ✓</span>
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="mail" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">邮件服务 (SMTP)</h2>
+        </div>
+        <span v-if="smtpSaved" class="saved-badge">已保存 ✓</span>
       </div>
-      <p class="text-xs text-slate-400 mb-4">用于发送注册 / 找回密码的验证码邮件。465 端口自动用 SSL,其余端口可选 STARTTLS。</p>
+      <p class="text-xs text-[var(--fg-3)] mb-4">用于发送注册 / 找回密码的验证码邮件。465 端口自动用 SSL,其余端口可选 STARTTLS。</p>
       <div class="grid sm:grid-cols-2 gap-3">
         <div><label class="flbl">SMTP 主机</label><input v-model="smtp.host" placeholder="smtp.gmail.com" class="field" /></div>
         <div><label class="flbl">端口</label><input type="number" v-model.number="smtp.port" placeholder="587" class="field" /></div>
         <div><label class="flbl">用户名</label><input v-model="smtp.username" placeholder="you@gmail.com" class="field" /></div>
         <div><label class="flbl">密码 / 授权码</label><input v-model="smtp.password" type="password" placeholder="留空表示不修改" class="field" /></div>
-        <div><label class="flbl">发件地址 (From)</label><input v-model="smtp.from_addr" placeholder="no-reply@yourdomain.com" class="field" /></div>
+        <div class="sm:col-span-2"><label class="flbl">发件地址 (From)</label><input v-model="smtp.from_addr" placeholder="no-reply@yourdomain.com" class="field" /></div>
       </div>
-      <!-- STARTTLS sits below the grid as its own labelled row, matching the
-           layout of the toggle-style settings in 注册与登录 / 积分奖励 -->
       <label class="row mt-2">
         <span><span class="lbl">使用 STARTTLS</span><span class="hint">端口 587 等明文端口加密会话;465 端口已自动用 SSL,无需开启。</span></span>
         <input type="checkbox" v-model="smtp.use_tls" class="sw" />
       </label>
       <div class="mt-4 flex items-center gap-3">
         <button @click="saveSmtp" :disabled="smtpBusy || !smtpReady" class="btn-primary">{{ smtpBusy ? '保存中…' : '保存设置' }}</button>
-        <span v-if="!smtpReady" class="text-xs text-slate-400">请填写 主机 / 端口 / 用户名 / 发件地址</span>
+        <span v-if="!smtpReady" class="text-xs text-[var(--fg-3)]">请填写 主机 / 端口 / 用户名 / 发件地址</span>
       </div>
 
-      <!-- Test send: verifies the SAVED config actually delivers mail -->
-      <div class="mt-4 pt-4 border-t border-white/[0.06]">
-        <label class="flbl">测试发送 <span class="text-slate-400 font-normal">(用已保存的配置发一封测试邮件验证)</span></label>
+      <div class="mt-4 pt-4 border-t border-[var(--hairline)]">
+        <label class="flbl">测试发送 <span class="text-[var(--fg-3)] font-normal">(用已保存的配置发一封测试邮件验证)</span></label>
         <div class="flex items-center gap-3 mt-1">
           <input v-model="testEmail" type="email" placeholder="收件邮箱,如 you@example.com" class="field flex-1" @keyup.enter="sendTest" />
           <button @click="sendTest" :disabled="testBusy || !smtpConfigured" class="btn-soft whitespace-nowrap">
             {{ testBusy ? '发送中…' : '发送测试' }}
           </button>
         </div>
-        <p v-if="!smtpConfigured" class="text-xs text-slate-400 mt-1.5">请先保存 SMTP 配置后再测试。</p>
+        <p v-if="!smtpConfigured" class="text-xs text-[var(--fg-3)] mt-1.5">请先保存 SMTP 配置后再测试。</p>
         <p v-else-if="testMsg" class="text-xs mt-1.5" :class="testOk ? 'text-emerald-600' : 'text-rose-600'">{{ testMsg }}</p>
       </div>
     </div>
 
     <!-- captcha -->
-    <div class="card p-5">
+    <div v-if="showSec('mail')" class="card p-5">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">人机验证</h2>
-        <span v-if="capSaved" class="text-xs text-emerald-600">已保存 ✓</span>
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="shield" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">人机验证</h2>
+        </div>
+        <span v-if="capSaved" class="saved-badge">已保存 ✓</span>
       </div>
-      <p class="text-xs text-slate-400 mb-4">第三方人机验证服务（cyi-captcha）。配置后用户获取邮箱验证码前需先完成验证；服务域名与 Site Key 留空即停用。</p>
+      <p class="text-xs text-[var(--fg-3)] mb-4">第三方人机验证服务（cyi-captcha）。配置后用户获取邮箱验证码前需先完成验证；服务域名与 Site Key 留空即停用。</p>
       <div class="grid sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2"><label class="flbl">服务域名</label><input v-model="captcha.domain" type="url" placeholder="例如：https://box.cyi.cc" class="field" /></div>
         <div><label class="flbl">Site Key（站点公钥）</label><input v-model="captcha.site_key" type="text" placeholder="例如：pk_xxxxxxxx" class="field" /></div>
         <div><label class="flbl">Secret Key（核销密钥）</label><input v-model="captcha.secret_key" type="password" placeholder="例如：sk_xxxxxxxx" class="field" /></div>
       </div>
-      <p class="text-xs text-slate-400 mt-2">Site Key 用于前端嵌入验证组件，Secret Key 用于后端核销（留空或原样掩码表示不修改）。三项配齐才启用。</p>
+      <p class="text-xs text-[var(--fg-3)] mt-2">Site Key 用于前端嵌入验证组件，Secret Key 用于后端核销（留空或原样掩码表示不修改）。三项配齐才启用。</p>
       <div class="mt-4 flex items-center gap-3">
         <button @click="saveCaptcha" :disabled="capBusy" class="btn-primary">{{ capBusy ? '保存中…' : '保存设置' }}</button>
         <span v-if="capErr" class="text-xs text-rose-600">{{ capErr }}</span>
       </div>
     </div>
 
-    <!-- proxy -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">代理 (生图请求)</h2>
-        <span v-if="proxySaved" class="text-xs text-emerald-600">已保存 ✓</span>
+    <!-- payment (易支付充值) -->
+    <div v-if="showSec('pay')" class="card p-5">
+      <div class="flex items-center justify-between mb-1">
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="wallet" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">充值 (易支付)</h2>
+        </div>
+        <span v-if="paySaved" class="saved-badge">已保存 ✓</span>
       </div>
-      <p class="text-xs text-slate-400 mb-4">调用上游生成图片/视频时统一使用的 HTTP 代理,留空 = 直连。格式如 <code class="px-1 bg-slate-100 rounded">http://127.0.0.1:7890</code>。修改即时生效,无需重启。</p>
-      <input v-model="proxy.proxy" placeholder="留空 = 直连,如 http://127.0.0.1:7890" class="field" />
-      <div class="mt-4 flex items-center gap-2">
-        <button @click="saveProxy" :disabled="proxyBusy" class="btn-primary">{{ proxyBusy ? '保存中…' : '保存设置' }}</button>
-        <button @click="testProxy" :disabled="proxyTestBusy || !proxy.proxy.trim()" class="btn-ghost">{{ proxyTestBusy ? '测试中…' : '代理测试' }}</button>
+      <p class="text-xs text-[var(--fg-3)] mb-3">对接易支付。关闭后用户看不到充值入口。商户ID、密钥、支付地址不能为空。</p>
+      <div class="space-y-3">
+        <label class="row">
+          <span><span class="lbl">开启充值</span><span class="hint">关闭后前台不显示充值入口,且无法下单。</span></span>
+          <input type="checkbox" v-model="pay.enabled" class="sw" />
+        </label>
+        <label class="row">
+          <span><span class="lbl">支付地址</span><span class="hint">易支付站点根地址,自动拼 /mapi.php。</span></span>
+          <input v-model="pay.api_base" placeholder="https://www.ezfpy.cn" class="field !w-64" />
+        </label>
+        <label class="row">
+          <span><span class="lbl">商户ID (PID)</span></span>
+          <input v-model="pay.pid" class="field !w-64" />
+        </label>
+        <label class="row">
+          <span><span class="lbl">商户密钥</span></span>
+          <input v-model="pay.key" type="password" class="field !w-64" />
+        </label>
+        <div class="row">
+          <span><span class="lbl">支付方式</span><span class="hint">勾选哪些,前台就只显示哪些。</span></span>
+          <div class="flex gap-2">
+            <button v-for="m in PAY_METHODS" :key="m.v" type="button"
+                    @click="togglePayMethod(m.v)"
+                    class="pay-chip" :class="{ on: pay.methods.includes(m.v) }">
+              <Icon v-if="pay.methods.includes(m.v)" name="check" :size="12" />
+              {{ m.label }}
+            </button>
+          </div>
+        </div>
+        <label class="row">
+          <span><span class="lbl">最低充值金额 (元)</span></span>
+          <input type="number" min="0" step="0.01" v-model.number="pay.min_amount" class="num" />
+        </label>
+        <label class="row">
+          <span><span class="lbl">积分充值比例</span><span class="hint">1 元 = 多少积分。例如 100 → 充 10 元到账 1000 积分。</span></span>
+          <input type="number" min="1" v-model.number="pay.points_ratio" class="num" />
+        </label>
       </div>
-      <p v-if="proxyTest.msg" class="text-xs mt-2" :class="proxyTest.ok ? 'text-emerald-600' : 'text-rose-600'">{{ proxyTest.msg }}</p>
+      <p v-if="payErr" class="text-xs text-rose-500 mt-3">{{ payErr }}</p>
+      <div class="mt-4"><button @click="savePay" :disabled="payBusy" class="btn-primary">{{ payBusy ? '保存中…' : '保存设置' }}</button></div>
     </div>
 
     <!-- rewards -->
-    <div class="card p-5">
+    <div v-if="showSec('pay')" class="card p-5">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">积分奖励</h2>
-        <span v-if="credSaved" class="text-xs text-emerald-600">已保存 ✓</span>
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="receipt" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">积分奖励</h2>
+        </div>
+        <span v-if="credSaved" class="saved-badge">已保存 ✓</span>
       </div>
       <div class="space-y-3">
         <label class="row">
@@ -526,13 +595,41 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
       <div class="mt-4"><button @click="saveCredits" :disabled="credBusy" class="btn-primary">{{ credBusy ? '保存中…' : '保存设置' }}</button></div>
     </div>
 
-    <!-- deai (去AI特征) -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">去AI特征</h2>
-        <span v-if="deaiSaved" class="text-xs text-emerald-600">已保存 ✓</span>
+    <!-- announcement (公告) -->
+    <div v-if="showSec('feature')" class="card p-5">
+      <div class="flex items-center justify-between mb-1">
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="info" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">公告</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span v-if="annSaved" class="saved-badge">已保存 ✓</span>
+          <div class="mini-seg">
+            <button type="button" :class="{ on: !annPreview }" @click="annPreview = false">编辑</button>
+            <button type="button" :class="{ on: annPreview }" @click="annPreview = true">预览</button>
+          </div>
+        </div>
       </div>
-      <p class="text-xs text-slate-400 mb-4">画图台开启「去AI特征」后,按画质档位在模型价格之上额外扣除的积分。仅对图片生成生效。</p>
+      <p class="text-xs text-[var(--fg-3)] mb-3">支持 Markdown。登录用户会在首次访问时弹出;<strong>更新内容后</strong>,所有没看过新版本的用户会重新弹出。留空则不显示。</p>
+      <textarea v-if="!annPreview" v-model="ann.content" rows="8" placeholder="# 标题&#10;&#10;支持 **加粗**、列表、[链接](https://...)、`代码` 等 Markdown 语法。"
+                class="field font-mono text-xs leading-relaxed" style="resize:vertical"></textarea>
+      <div v-else class="ann-preview field min-h-[164px] max-h-[280px] overflow-y-auto" v-html="annHtml"></div>
+      <div class="mt-4 flex items-center justify-between">
+        <button @click="saveAnnouncement" :disabled="annBusy" class="btn-primary">{{ annBusy ? '保存中…' : '保存设置' }}</button>
+        <span class="text-[11px] tabular-nums text-[var(--fg-3)]">{{ (ann.content || '').length }} 字</span>
+      </div>
+    </div>
+
+    <!-- deai (去AI特征) -->
+    <div v-if="showSec('feature')" class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="test" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">去AI特征</h2>
+        </div>
+        <span v-if="deaiSaved" class="saved-badge">已保存 ✓</span>
+      </div>
+      <p class="text-xs text-[var(--fg-3)] mb-4">画图台开启「去AI特征」后,按画质档位在模型价格之上额外扣除的积分。仅对图片生成生效。</p>
       <div class="space-y-3">
         <label class="row">
           <span><span class="lbl">开启去AI特征</span><span class="hint">关闭后画图台不显示该选项,也不会加价。默认关闭。</span></span>
@@ -554,139 +651,166 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
       <div class="mt-4"><button @click="saveDeai" :disabled="deaiBusy" class="btn-primary">{{ deaiBusy ? '保存中…' : '保存设置' }}</button></div>
     </div>
 
-    <!-- announcement (公告) -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between mb-1">
-        <h2 class="text-sm font-semibold">公告</h2>
-        <span v-if="annSaved" class="text-xs text-emerald-500">已保存</span>
-      </div>
-      <p class="text-xs text-slate-400 mb-3">支持 Markdown。登录用户会在首次访问时弹出;<strong class="text-slate-500">更新内容后</strong>,所有没看过新版本的用户会重新弹出。留空则不显示。</p>
-      <textarea v-model="ann.content" rows="8" placeholder="# 标题&#10;&#10;支持 **加粗**、列表、[链接](https://...)、`代码` 等 Markdown 语法。"
-                class="field font-mono text-xs leading-relaxed" style="resize:vertical"></textarea>
-      <div class="mt-4"><button @click="saveAnnouncement" :disabled="annBusy" class="btn-primary">{{ annBusy ? '保存中…' : '保存设置' }}</button></div>
-    </div>
-
-    <!-- payment (易支付充值) -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between mb-1">
-        <h2 class="text-sm font-semibold">充值 (易支付)</h2>
-        <span v-if="paySaved" class="text-xs text-emerald-500">已保存</span>
-      </div>
-      <p class="text-xs text-slate-400 mb-3">对接易支付。关闭后用户看不到充值入口。商户ID、密钥、支付地址不能为空。</p>
-      <div class="space-y-3">
-        <label class="row">
-          <span><span class="lbl">开启充值</span><span class="hint">关闭后前台不显示充值入口,且无法下单。</span></span>
-          <input type="checkbox" v-model="pay.enabled" class="sw" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">支付地址</span><span class="hint">易支付站点根地址,自动拼 /mapi.php。</span></span>
-          <input v-model="pay.api_base" placeholder="https://www.ezfpy.cn" class="field !w-64" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">商户ID (PID)</span></span>
-          <input v-model="pay.pid" class="field !w-64" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">商户密钥</span></span>
-          <input v-model="pay.key" type="password" class="field !w-64" />
-        </label>
-        <div class="row">
-          <span><span class="lbl">支付方式</span><span class="hint">勾选哪些,前台就只显示哪些。</span></span>
-          <div class="flex gap-3">
-            <label v-for="m in PAY_METHODS" :key="m.v" class="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-              <input type="checkbox" :checked="pay.methods.includes(m.v)" @change="togglePayMethod(m.v)" />
-              {{ m.label }}
-            </label>
-          </div>
+    <!-- proxy -->
+    <div v-if="showSec('ops')" class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="sec-ico"><Icon name="plug" :size="15" /></span>
+          <h2 class="text-sm font-bold text-[var(--fg)]">代理 (生图请求)</h2>
         </div>
-        <label class="row">
-          <span><span class="lbl">最低充值金额 (元)</span></span>
-          <input type="number" min="0" step="0.01" v-model.number="pay.min_amount" class="num" />
-        </label>
-        <label class="row">
-          <span><span class="lbl">积分充值比例</span><span class="hint">1 元 = 多少积分。例如 100 → 充 10 元到账 1000 积分。</span></span>
-          <input type="number" min="1" v-model.number="pay.points_ratio" class="num" />
-        </label>
+        <span v-if="proxySaved" class="saved-badge">已保存 ✓</span>
       </div>
-      <p v-if="payErr" class="text-xs text-rose-500 mt-3">{{ payErr }}</p>
-      <div class="mt-4"><button @click="savePay" :disabled="payBusy" class="btn-primary">{{ payBusy ? '保存中…' : '保存设置' }}</button></div>
+      <p class="text-xs text-[var(--fg-3)] mb-4">调用上游生成图片/视频时统一使用的 HTTP 代理,留空 = 直连。格式如 <code class="px-1.5 py-0.5 bg-[var(--surface-2)] rounded">http://127.0.0.1:7890</code>。修改即时生效,无需重启。</p>
+      <input v-model="proxy.proxy" placeholder="留空 = 直连,如 http://127.0.0.1:7890" class="field" />
+      <div class="mt-4 flex items-center gap-2">
+        <button @click="saveProxy" :disabled="proxyBusy" class="btn-primary">{{ proxyBusy ? '保存中…' : '保存设置' }}</button>
+        <button @click="testProxy" :disabled="proxyTestBusy || !proxy.proxy.trim()" class="btn-soft">{{ proxyTestBusy ? '测试中…' : '代理测试' }}</button>
+      </div>
+      <p v-if="proxyTest.msg" class="text-xs mt-2" :class="proxyTest.ok ? 'text-emerald-600' : 'text-rose-600'">{{ proxyTest.msg }}</p>
     </div>
 
-    <!-- logs retention -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">日志</h2>
-        <span v-if="logsSaved" class="text-xs text-emerald-600">已保存 ✓</span>
-      </div>
-      <div class="space-y-3">
-        <label class="row">
-          <span>
-            <span class="lbl">最大留存时间</span>
-            <span class="hint">超过这个天数的日志会被自动清除,内存里同时还有 500 条的硬上限。范围 1–365 天,默认 30。</span>
-          </span>
+    <!-- logs + media retention -->
+    <div v-if="showSec('ops')" class="space-y-5">
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-2">
-            <input type="number" min="1" max="365" v-model.number="logsCfg.retention_days" class="num" />
-            <span class="text-xs text-white/45">天</span>
+            <span class="sec-ico"><Icon name="log" :size="15" /></span>
+            <h2 class="text-sm font-bold text-[var(--fg)]">日志</h2>
           </div>
-        </label>
+          <span v-if="logsSaved" class="saved-badge">已保存 ✓</span>
+        </div>
+        <div class="space-y-3">
+          <label class="row">
+            <span>
+              <span class="lbl">最大留存时间</span>
+              <span class="hint">超过这个天数的日志会被自动清除,内存里同时还有 500 条的硬上限。范围 1–365 天,默认 30。</span>
+            </span>
+            <div class="flex items-center gap-2 shrink-0">
+              <input type="number" min="1" max="365" v-model.number="logsCfg.retention_days" class="num" />
+              <span class="text-xs text-[var(--fg-3)]">天</span>
+            </div>
+          </label>
+        </div>
+        <div class="mt-4"><button @click="saveLogs" :disabled="logsBusy || !logsCfg.retention_days" class="btn-primary">{{ logsBusy ? '保存中…' : '保存设置' }}</button></div>
       </div>
-      <div class="mt-4"><button @click="saveLogs" :disabled="logsBusy || !logsCfg.retention_days" class="btn-primary">{{ logsBusy ? '保存中…' : '保存设置' }}</button></div>
-    </div>
 
-    <!-- media (生成文件) -->
-    <div class="card p-5">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold">生成文件 (图片 / 视频)</h2>
-        <span v-if="mediaSaved" class="text-xs text-emerald-600">
-          已保存 ✓<span v-if="mediaRemoved" class="text-white/45"> · 立即清理 {{ mediaRemoved }} 个文件</span>
-        </span>
-      </div>
-      <div class="space-y-3">
-        <label class="row">
-          <span>
-            <span class="lbl">最大留存时间</span>
-            <span class="hint">超过该天数的生成文件(包括用户生图和后台测试图)会被自动删除。范围 1–365 天,默认 30。每 5 分钟最多扫一次,保存设置时会立刻清理一次。</span>
-          </span>
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-2">
-            <input type="number" min="1" max="365" v-model.number="mediaCfg.retention_days" class="num" />
-            <span class="text-xs text-white/45">天</span>
+            <span class="sec-ico"><Icon name="files" :size="15" /></span>
+            <h2 class="text-sm font-bold text-[var(--fg)]">生成文件 (图片 / 视频)</h2>
           </div>
-        </label>
+          <span v-if="mediaSaved" class="saved-badge">
+            已保存 ✓<span v-if="mediaRemoved" class="text-[var(--fg-3)] font-normal"> · 立即清理 {{ mediaRemoved }} 个文件</span>
+          </span>
+        </div>
+        <div class="space-y-3">
+          <label class="row">
+            <span>
+              <span class="lbl">最大留存时间</span>
+              <span class="hint">超过该天数的生成文件(包括用户生图和后台测试图)会被自动删除。范围 1–365 天,默认 30。保存设置时会立刻清理一次。</span>
+            </span>
+            <div class="flex items-center gap-2 shrink-0">
+              <input type="number" min="1" max="365" v-model.number="mediaCfg.retention_days" class="num" />
+              <span class="text-xs text-[var(--fg-3)]">天</span>
+            </div>
+          </label>
+        </div>
+        <div class="mt-4"><button @click="saveMedia" :disabled="mediaBusy || !mediaCfg.retention_days" class="btn-primary">{{ mediaBusy ? '保存中…' : '保存设置' }}</button></div>
       </div>
-      <div class="mt-4"><button @click="saveMedia" :disabled="mediaBusy || !mediaCfg.retention_days" class="btn-primary">{{ mediaBusy ? '保存中…' : '保存设置' }}</button></div>
+    </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-/* Colors here pair with the dark admin shell (`.public-dark` wraps <main>).
-   We use white-alpha instead of slate-* so they hold up against the glass
-   card background; the older slate values were authored for the white
-   light-mode admin and washed out almost completely. */
-.row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--hairline); }
+.cfg-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 11px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700;
+  background: var(--surface-2); color: var(--fg-3);
+}
+.cfg-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.cfg-pill.ok { background: rgba(34, 197, 94, 0.12); color: #15803d; }
+.cfg-pill.pu { background: var(--accent-soft); color: var(--accent-fg); }
+
+.cfg-tabs-wrap { overflow-x: auto; padding-bottom: 2px; }
+.cfg-tabs {
+  display: inline-flex; padding: 4px; border-radius: 12px;
+  background: #ececf1; gap: 2px;
+}
+.cfg-tab {
+  height: 32px; padding: 0 14px; border-radius: 9px; border: 0;
+  background: transparent; font-size: 13px; font-weight: 600;
+  color: var(--fg-3); white-space: nowrap; cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.cfg-tab:hover { color: var(--fg); }
+.cfg-tab.on {
+  background: #fff; color: var(--fg);
+  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.1);
+}
+
+.sec-ico {
+  width: 30px; height: 30px; border-radius: 9px; flex: none;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-fg);
+}
+.saved-badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; background: rgba(34, 197, 94, 0.12); color: #15803d;
+}
+
+.pay-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 32px; padding: 0 12px; border-radius: 9px;
+  background: var(--surface-2); color: var(--fg-2);
+  border: 1px solid var(--hairline);
+  font-size: 12.5px; font-weight: 600; cursor: pointer;
+  transition: all 0.15s ease;
+}
+.pay-chip:hover { color: var(--fg); border-color: rgba(124, 58, 237, 0.35); }
+.pay-chip.on {
+  background: var(--accent-soft); color: var(--accent-fg);
+  border-color: var(--accent); font-weight: 700;
+}
+
+.mini-seg {
+  display: inline-flex; padding: 2px; border-radius: 9px; background: var(--surface-2); gap: 2px;
+}
+.mini-seg button {
+  height: 24px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent;
+  font-size: 11.5px; font-weight: 600; color: var(--fg-3); cursor: pointer;
+}
+.mini-seg button.on { background: #fff; color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+.ann-preview { font-size: 0.84rem; line-height: 1.65; color: var(--fg-2); }
+.ann-preview :deep(h1), .ann-preview :deep(h2), .ann-preview :deep(h3) { font-weight: 700; color: var(--fg); margin: 0.4em 0 0.25em; }
+.ann-preview :deep(ul), .ann-preview :deep(ol) { padding-left: 1.25em; margin: 0.4em 0; }
+.ann-preview :deep(ul) { list-style: disc; }
+.ann-preview :deep(a) { color: var(--accent-fg); text-decoration: underline; }
+.ann-preview :deep(code) { background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 0.3rem; font-size: 0.85em; }
+
+.row { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; padding: 0.75rem 0; border-bottom: 1px solid var(--hairline); }
 .row:last-child { border-bottom: none; }
 .row > span:first-child { display: flex; flex-direction: column; gap: 0.2rem; }
-.lbl { font-weight: 500; color: var(--fg); font-size: 0.875rem; }
+.lbl { font-weight: 600; color: var(--fg); font-size: 0.875rem; }
 .hint { font-size: 0.72rem; color: var(--fg-3); line-height: 1.5; }
 .hint b { color: rgb(225 29 72); font-weight: 500; }
-html.dark .hint b { color: rgb(253 164 175); }   /* rose — visible warning, not pure red */
-.flbl { display: block; font-size: 0.72rem; color: var(--fg-3); margin-bottom: 0.35rem; }
-/* Pill toggle switch — applied to <input type="checkbox" class="sw">. Keeps
-   the markup as-is so the existing v-model bindings keep working, but the
-   control now reads as an on/off slider instead of a tick box. The "locked
-   but currently on" state (e.g. allow_password_reset when email_code is off)
-   now reads as a disabled-but-on switch, which matches user intuition. */
+html.dark .hint b { color: rgb(253 164 175); }
+.flbl { display: block; font-size: 0.72rem; font-weight: 600; color: var(--fg-3); margin-bottom: 0.35rem; }
+
 .sw {
   -webkit-appearance: none;
   appearance: none;
   position: relative;
   flex-shrink: 0;
-  width: 2.25rem;
+  width: 2.35rem;
   height: 1.3rem;
   border-radius: 9999px;
-  background: rgb(203 213 225);   /* slate-300 */
+  background: #dddce3;
   cursor: pointer;
-  transition: background 0.18s ease;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
   outline: none;
 }
 .sw::after {
@@ -697,23 +821,22 @@ html.dark .hint b { color: rgb(253 164 175); }   /* rose — visible warning, no
   width: calc(1.3rem - 4px);
   height: calc(1.3rem - 4px);
   border-radius: 9999px;
-  background: var(--surface-solid);
+  background: #fff;
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.2);
   transition: transform 0.18s ease;
 }
-.sw:checked { background: #27272a; }   /* sky-600 — matches btn-primary */
-.sw:checked::after { transform: translateX(calc(2.25rem - 1.3rem)); }
-.sw:focus-visible { box-shadow: 0 0 0 3px rgb(236 91 19 / 0.3); }
+.sw:checked { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+.sw:checked::after { transform: translateX(calc(2.35rem - 1.3rem)); }
+.sw:focus-visible { box-shadow: 0 0 0 3px var(--accent-ring); }
 .sw:disabled { cursor: not-allowed; opacity: 0.55; }
-/* All three input variants now share the same surface as the rest of the
-   admin shell. Background + border use ink-alpha so they read against the
-   card; placeholders are tuned for legibility, not noise. */
+
 .num, .txt, .field {
-  background: rgb(15 23 42 / 0.03);
-  border: 2px solid var(--ink-soft);
+  background: #fff;
+  border: 1px solid rgb(24 24 27 / 0.11);
   color: var(--fg);
-  border-radius: 0.55rem;
+  border-radius: 11px;
   outline: none;
+  box-shadow: inset 0 1px 2px rgb(24 24 27 / 0.025);
   transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 html.dark .num, html.dark .txt, html.dark .field {
@@ -721,33 +844,27 @@ html.dark .num, html.dark .txt, html.dark .field {
   color: white;
 }
 .num::placeholder, .txt::placeholder, .field::placeholder { color: var(--fg-faint); }
+.num:hover:not(:disabled), .txt:hover:not(:disabled), .field:hover:not(:disabled) { border-color: rgb(24 24 27 / 0.22); }
 .num:focus, .txt:focus, .field:focus {
-  border-color: rgb(24 24 27 / 0.65);
-  box-shadow: 0 0 0 3px rgb(24 24 27 / 0.18);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3.5px var(--accent-ring);
 }
 .num:disabled, .txt:disabled, .field:disabled { opacity: 0.45; cursor: not-allowed; }
-.num { width: 6rem; padding: 0.4rem 0.55rem; font-size: 0.8rem; text-align: right; -moz-appearance: textfield; appearance: textfield; }
+.num { width: 6rem; padding: 0.42rem 0.65rem; font-size: 0.85rem; text-align: right; -moz-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums; }
 .num::-webkit-outer-spin-button, .num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.txt { width: 16rem; max-width: 60%; padding: 0.4rem 0.65rem; font-size: 0.8rem; }
+.txt { width: 16rem; max-width: 58%; padding: 0.45rem 0.7rem; font-size: 0.85rem; }
 .field { width: 100%; padding: 0.55rem 0.75rem; font-size: 0.85rem; }
 
-/* Section save buttons — violet→cyan gradient with a glow. The global
-   .btn-primary under .public-dark already uses this palette; we re-assert it
-   here so the save action stays visually distinct. */
 .btn-primary {
-  padding: 0.55rem 1.15rem; border-radius: 0.6rem;
-  font-size: 0.8rem; font-weight: 800; color: white;
+  padding: 0.55rem 1.15rem; border-radius: 0.7rem;
+  font-size: 0.82rem; font-weight: 700; color: white;
   background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
-  border: 1px solid rgb(255 255 255 / 0.16);
-  box-shadow: 0 6px 18px var(--accent-glow);
+  border: 1px solid rgb(109 40 217 / 0.45);
+  box-shadow: 0 6px 18px -6px var(--accent-glow);
   transition: filter 0.15s, transform 0.12s, box-shadow 0.15s, opacity 0.15s;
 }
-/* Keep the gradient on hover for ALL states — the global
-   `.public-dark .btn-primary:hover` in style.css repaints the background,
-   so even disabled save buttons would flash on hover. Keep this rule
-   unconditional; only the brightness/lift below is gated on :not(:disabled). */
-.btn-primary:hover { filter: brightness(1.08); }
-.btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 26px var(--accent-glow); }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 24px -6px var(--accent-glow); }
 .btn-primary:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
-.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn-primary:disabled { background: var(--surface-2); color: var(--fg-3); border-color: transparent; box-shadow: none; cursor: not-allowed; }
 </style>

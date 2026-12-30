@@ -269,7 +269,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
     <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
       <div v-for="f in items" :key="f.name"
-           class="media-card group relative rounded-xl overflow-hidden ring-1 ring-white/[0.06] bg-white/[0.03] aspect-[4/5] cursor-zoom-in"
+           class="media-card group relative rounded-xl overflow-hidden bg-[#14131a] aspect-[4/5] cursor-zoom-in transition-all"
+           :class="picked.has(f.name) ? 'ring-2 ring-violet-600 shadow-lg shadow-violet-500/20' : 'ring-1 ring-[#e9e8ee]'"
            @click="selected = f">
         <!-- media -->
         <template v-if="f.kind === 'video'">
@@ -297,8 +298,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                   class="pick" :class="picked.has(f.name) && 'pick-on'">
             <Icon name="check" class="w-3 h-3" />
           </button>
-          <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ring-1"
-                :class="f.kind === 'video' ? 'bg-rose-500/20 text-rose-200 ring-rose-400/30' : 'bg-sky-500/20 text-sky-200 ring-sky-400/30'">
+          <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1"
+                :class="f.kind === 'video' ? 'bg-sky-500/25 text-sky-100 ring-sky-400/40' : 'bg-violet-500/30 text-violet-100 ring-violet-400/45'">
             {{ f.kind === 'video' ? '视频' : '图像' }}
           </span>
         </div>
@@ -443,6 +444,6 @@ html.dark .pg-on { background: rgb(255 255 255 / 0.92); color: rgb(15 23 42); }
 .pick svg { opacity: 0; transition: opacity 0.15s; }
 .pick:hover { background: rgb(0 0 0 / 0.65); }
 .pick:hover svg { opacity: 0.6; }
-.pick-on { background: rgb(244 63 94); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.9); }
+.pick-on { background: #7c3aed; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.92); }
 .pick-on svg { opacity: 1; }
 </style>

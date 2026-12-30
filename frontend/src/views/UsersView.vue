@@ -348,14 +348,14 @@ async function doRecharge() {
               </div>
             </td>
             <td class="px-3 py-3.5 align-middle">
-              <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 whitespace-nowrap"
+              <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap"
                     :class="u.role === 'admin'
-                      ? 'bg-rose-500/10 text-rose-600 ring-rose-500/25'
+                      ? 'bg-violet-500/10 text-violet-700'
                       : u.role === 'agent'
-                        ? 'bg-amber-500/10 text-amber-600 ring-amber-500/25'
-                        : 'bg-white/[0.06] text-white/70 ring-white/15'">
+                        ? 'bg-amber-500/10 text-amber-700'
+                        : 'bg-[#f3f3f5] text-[#57555f]'">
                 <span class="w-1.5 h-1.5 rounded-full"
-                      :class="u.role === 'admin' ? 'bg-rose-500' : u.role === 'agent' ? 'bg-amber-500' : 'bg-slate-400'"></span>
+                      :class="u.role === 'admin' ? 'bg-violet-600' : u.role === 'agent' ? 'bg-amber-500' : 'bg-slate-400'"></span>
                 {{ roleLabel(u.role) }}
               </span>
             </td>
@@ -617,12 +617,12 @@ async function doRecharge() {
   right: 0;
   box-shadow: -10px 0 14px -10px rgb(15 23 42 / 0.16);
 }
-.utable thead th:last-child { background: var(--surface-solid); border-bottom: 1px solid rgb(24 24 27 / 0.07); }
+.utable thead th:last-child { background: #fbfbfc; border-bottom: 1px solid #e9e8ee; }
 .utable tbody td:last-child { background: var(--surface-solid); }
 /* 吸底格是定位元素，会盖住行分隔线——给它补同款底边框 */
-.utable tbody tr:not(:last-child) td:last-child { box-shadow: -10px 0 14px -10px rgb(15 23 42 / 0.16), inset 0 -1px 0 var(--hairline); }
-.utable tbody tr:hover td:last-child { background: #f7f7f8; }
-.utable tbody tr.row-on td:last-child { background: #f1f1f3; }
+.utable tbody tr:not(:last-child) td:last-child { box-shadow: -10px 0 14px -10px rgb(15 23 42 / 0.14), inset 0 -1px 0 #e9e8ee; }
+.utable tbody tr:hover td:last-child { background: #faf9fd; }
+.utable tbody tr.row-on td:last-child { background: #f5f3ff; }
 
 /* --- icon-only action buttons */
 .act {

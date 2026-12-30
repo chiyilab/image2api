@@ -290,11 +290,11 @@ onMounted(load)
     </div>
 
     <!-- 添加 / 编辑渠道 -->
-    <div v-if="form" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4" @click.self="form = null">
+    <div v-if="form" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4" @click.self="form = null">
       <div class="card !shadow-2xl my-12 w-full max-w-lg">
-        <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
-          <h2 class="text-sm font-semibold">{{ form.id ? '编辑渠道' : '添加渠道' }}</h2>
-          <button @click="form = null" class="text-white/40 hover:text-white transition-colors"><Icon name="close" class="w-5 h-5" /></button>
+        <div class="px-5 py-4 border-b border-[var(--hairline)] flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[var(--fg)]">{{ form.id ? '编辑渠道' : '添加渠道' }}</h2>
+          <button @click="form = null" class="text-[var(--fg-3)] hover:text-[var(--fg)] transition-colors"><Icon name="close" class="w-5 h-5" /></button>
         </div>
         <div class="p-5 space-y-4">
           <div>
@@ -304,23 +304,23 @@ onMounted(load)
           <div>
             <label class="lbl">上游地址 <span class="text-rose-600">*</span></label>
             <input v-model.trim="form.base_url" type="text" maxlength="300" class="field" placeholder="https://example.com" />
-            <p class="mt-1 text-[11px] text-white/35">同构 /v1 协议实例的站点地址，不带路径</p>
+            <p class="mt-1 text-[11px] text-[var(--fg-3)]">同构 /v1 协议实例的站点地址，不带路径</p>
           </div>
           <div>
             <label class="lbl">API Key <span v-if="!form.id" class="text-rose-600">*</span></label>
             <input v-model.trim="form.api_key" type="text" class="field" :placeholder="form.id ? '留空保持不变' : 'vk_…'" autocomplete="off" />
-            <p class="mt-1 text-[11px] text-white/35">上游站点的用户 API Key（vk_ 前缀），密文存储，不回显</p>
+            <p class="mt-1 text-[11px] text-[var(--fg-3)]">上游站点的用户 API Key（vk_ 前缀），密文存储，不回显</p>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="lbl">并发数</label>
               <input v-model.number="form.concurrency" type="number" min="0" max="2147483647" class="field" />
-              <p class="mt-1 text-[11px] text-white/35">0 = 不限</p>
+              <p class="mt-1 text-[11px] text-[var(--fg-3)]">0 = 不限</p>
             </div>
             <div>
               <label class="lbl">配比</label>
               <input v-model.number="form.weight" type="number" min="1" max="100" class="field" />
-              <p class="mt-1 text-[11px] text-white/35">同模型多渠道按配比分单</p>
+              <p class="mt-1 text-[11px] text-[var(--fg-3)]">同模型多渠道按配比分单</p>
             </div>
           </div>
           <div class="flex items-center gap-3">
@@ -328,54 +328,52 @@ onMounted(load)
             <button type="button" @click="form.enabled = !form.enabled" class="sw shrink-0" :class="{ 'sw-on': form.enabled }" role="switch" :aria-checked="form.enabled">
               <span class="sw-thumb"></span>
             </button>
-            <span class="text-xs" :class="form.enabled ? 'text-emerald-600' : 'text-[var(--fg-3)]'">{{ form.enabled ? '已启用' : '已停用' }}</span>
+            <span class="text-xs font-semibold" :class="form.enabled ? 'text-emerald-600' : 'text-[var(--fg-3)]'">{{ form.enabled ? '已启用' : '已停用' }}</span>
           </div>
           <p v-if="formErr" class="text-xs text-rose-600">{{ formErr }}</p>
         </div>
-        <div class="px-5 py-4 border-t border-white/[0.06] flex justify-end gap-2">
-          <button @click="form = null" class="btn-ghost">取消</button>
+        <div class="px-5 py-4 border-t border-[var(--hairline)] flex justify-end gap-2">
+          <button @click="form = null" class="btn-soft">取消</button>
           <button @click="save" :disabled="saving" class="btn-primary">{{ saving ? '保存中…' : '保存' }}</button>
         </div>
       </div>
     </div>
 
     <!-- 同步上游模型：开关选择 + 别名，批量导入 -->
-    <div v-if="fetchTarget" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4" @click.self="fetchTarget = null">
+    <div v-if="fetchTarget" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4" @click.self="fetchTarget = null">
       <div class="card !shadow-2xl my-12 w-full max-w-2xl">
-        <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
-          <h2 class="text-sm font-semibold">同步上游模型 · {{ fetchTarget.name || fetchTarget.base_url }}</h2>
-          <button @click="fetchTarget = null" class="text-white/40 hover:text-white transition-colors"><Icon name="close" class="w-5 h-5" /></button>
+        <div class="px-5 py-4 border-b border-[var(--hairline)] flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[var(--fg)]">同步上游模型 · {{ fetchTarget.name || fetchTarget.base_url }}</h2>
+          <button @click="fetchTarget = null" class="text-[var(--fg-3)] hover:text-[var(--fg)] transition-colors"><Icon name="close" class="w-5 h-5" /></button>
         </div>
         <div class="p-5">
           <div v-if="fetching" class="empty !py-10"><span class="empty-text">正在从上游拉取模型列表…</span></div>
           <template v-else>
-            <p class="text-xs text-white/45 mb-3 leading-relaxed">开启的模型会同步到本站模型列表，参数随上游带入；到「模型管理」配价后上架。别名即本站模型标识，留空 = 与上游同名。</p>
+            <p class="text-xs text-[var(--fg-3)] mb-3 leading-relaxed">开启的模型会同步到本站模型列表，参数随上游带入；到「模型管理」配价后上架。别名即本站模型标识，留空 = 与上游同名。</p>
             <p v-if="fetchErr" class="text-xs text-rose-600 mb-3">{{ fetchErr }}</p>
             <div v-if="!specs.length" class="empty !py-10"><span class="empty-text">上游没有可售模型（模型需在上游已配价）</span></div>
             <template v-else>
               <div v-if="specs.length" class="space-y-2 max-h-[400px] overflow-y-auto p-0.5">
                 <div v-for="s in specs" :key="s.id" @click="togglePick(s.id)"
-                     class="p-3 rounded-xl ring-1 ring-white/10 bg-white/[0.02] hover:bg-white/[0.04] hover:ring-white/20 cursor-pointer transition-all space-y-2"
-                     :class="!picked.has(s.id) && 'opacity-45'">
+                     class="p-3 rounded-xl border border-[#e9e8ee] bg-[#f7f7f9] hover:border-violet-300 cursor-pointer transition-all space-y-2"
+                     :class="!picked.has(s.id) && 'opacity-50'">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <span class="w-2 h-2 rounded-full shrink-0"
-                          :class="s.kind === 'video' ? 'bg-sky-500' : s.kind === 'text' ? 'bg-amber-500' : 'bg-zinc-500'"></span>
-                    <code class="font-mono text-[13px] font-semibold text-white/90 truncate">{{ s.id }}</code>
-                    <span class="text-[11px] font-semibold text-white/40 shrink-0">{{ KIND_LABEL[s.kind] || s.kind }}</span>
+                          :class="s.kind === 'video' ? 'bg-sky-500' : s.kind === 'text' ? 'bg-amber-500' : 'bg-violet-500'"></span>
+                    <code class="font-mono text-[13px] font-semibold text-[var(--fg)] truncate">{{ s.id }}</code>
+                    <span class="text-[11px] font-semibold text-[var(--fg-3)] shrink-0">{{ KIND_LABEL[s.kind] || s.kind }}</span>
                     <button type="button" class="ml-auto sw" :class="picked.has(s.id) && 'sw-on'"
                             :aria-pressed="picked.has(s.id)" @click.stop="togglePick(s.id)">
                       <span class="sw-thumb"></span>
                     </button>
                   </div>
-                  <div class="pl-[18px] text-[11px] text-white/50">
+                  <div class="pl-[18px] text-[11px] text-[var(--fg-2)]">
                     {{ specText(s) }}
-                    <span v-if="s.specChanged" class="ml-1.5 text-violet-300">规格有更新</span>
+                    <span v-if="s.specChanged" class="ml-1.5 text-violet-600 font-semibold">规格有更新</span>
                   </div>
                   <div class="pl-[18px]" @click.stop>
                     <input v-model.trim="s.alias" type="text" maxlength="64" :disabled="!picked.has(s.id)"
-                           class="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-dashed border-white/15 text-xs text-white/80
-                                  hover:border-solid focus:border-solid focus:border-white/30 focus:bg-white/[0.05] focus:outline-none
-                                  disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                           class="field !py-1.5 !text-xs disabled:opacity-45 disabled:cursor-not-allowed"
                            placeholder="别名（留空 = 与上游同名）" />
                   </div>
                 </div>
@@ -383,8 +381,8 @@ onMounted(load)
             </template>
           </template>
         </div>
-        <div class="px-5 py-4 border-t border-white/[0.06] flex justify-end gap-2">
-          <button @click="fetchTarget = null" class="btn-ghost">关闭</button>
+        <div class="px-5 py-4 border-t border-[var(--hairline)] flex justify-end gap-2">
+          <button @click="fetchTarget = null" class="btn-soft">关闭</button>
           <button @click="doImport" :disabled="importing || !picked.size" class="btn-primary">
             {{ importing ? '同步中…' : `同步模型（${picked.size}）` }}
           </button>

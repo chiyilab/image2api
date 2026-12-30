@@ -182,23 +182,23 @@ const pageNumbers = computed(() => {
           <input v-model.number="form.count" type="number" min="1" max="500" step="1" class="field w-28" />
         </div>
         <div>
-          <label class="block text-xs text-white/55 mb-1.5">类型</label>
-          <div class="flex items-center gap-1">
-            <button type="button" @click="form.type = 'normal'" class="fp" :class="form.type === 'normal' && 'fp-on'">普通</button>
-            <button type="button" @click="form.type = 'marketing'" class="fp" :class="form.type === 'marketing' && 'fp-rose'">营销</button>
+          <label class="block text-xs font-semibold text-[var(--fg-3)] mb-1.5">类型</label>
+          <div class="inline-flex p-0.5 rounded-[10px] bg-[#f3f3f5] gap-0.5">
+            <button type="button" @click="form.type = 'normal'" class="seg-btn" :class="{ on: form.type === 'normal' }">普通</button>
+            <button type="button" @click="form.type = 'marketing'" class="seg-btn" :class="{ on: form.type === 'marketing' }">营销</button>
           </div>
         </div>
-        <button @click="generate" class="btn-primary"><Icon name="plus" class="w-3.5 h-3.5" /> 生成</button>
+        <button @click="generate" class="btn-primary h-[38px] px-4"><Icon name="plus" class="w-3.5 h-3.5" /> 生成</button>
       </div>
-      <p v-if="form.type === 'marketing'" class="text-[11px] text-rose-600 mt-2">营销兑换码:同一批次每个用户只能兑换一次。</p>
+      <p v-if="form.type === 'marketing'" class="text-[11px] text-violet-600 font-medium mt-2">营销兑换码：同一批次每个用户只能兑换一次。</p>
 
       <!-- last batch -->
-      <div v-if="lastBatch.length" class="mt-4 rounded-xl bg-white/[0.04] ring-1 ring-white/10 p-4">
+      <div v-if="lastBatch.length" class="mt-4 rounded-xl bg-[#f7f7f9] border border-[#e9e8ee] p-4">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-medium text-white/75">刚生成 {{ lastBatch.length }} 个 — 请复制保存</span>
+          <span class="text-xs font-semibold text-[var(--fg)]">刚生成 {{ lastBatch.length }} 个 — 请复制保存</span>
           <button @click="copyBatch" class="text-xs btn-soft"><Icon name="copy" class="w-3.5 h-3.5" /> 全部复制</button>
         </div>
-        <div class="font-mono text-xs text-white/85 space-y-0.5">
+        <div class="font-mono text-xs text-[var(--fg-2)] space-y-0.5">
           <div v-for="code in lastBatch" :key="code">{{ code }}</div>
         </div>
       </div>
@@ -261,10 +261,10 @@ const pageNumbers = computed(() => {
               <input type="checkbox" :checked="selected.has(c.code)" @change="toggleSelect(c.code)" @click.stop
                      class="chk" />
             </td>
-            <td class="px-5 py-3.5 align-middle font-mono text-xs text-white/90 truncate" :title="c.code">
+            <td class="px-5 py-3.5 align-middle font-mono text-xs text-[var(--fg)] truncate" :title="c.code">
               <span class="inline-flex items-center gap-2">
                 <span class="truncate">{{ c.code }}</span>
-                <span v-if="c.type === 'marketing'" class="shrink-0 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-sans font-medium bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/25">营销</span>
+                <span v-if="c.type === 'marketing'" class="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-sans font-bold bg-violet-500/10 text-violet-700">营销</span>
               </span>
             </td>
             <td class="px-3 py-3.5 align-middle text-right tabular-nums text-white/85 whitespace-nowrap">
@@ -318,6 +318,13 @@ const pageNumbers = computed(() => {
 <style scoped>
 .fade-enter-active, .fade-leave-active { transition: opacity 0.18s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.seg-btn {
+  height: 30px; padding: 0 12px; border: 0; border-radius: 8px;
+  font-size: 12.5px; font-weight: 600; color: #57555f; background: transparent;
+  transition: all 0.15s ease;
+}
+.seg-btn.on { background: #fff; color: #14131a; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
 
 .btn-soft.danger {
   color: rgb(253 164 175);

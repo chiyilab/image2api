@@ -185,16 +185,16 @@ async function save() {
 <template>
   <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4"
        @click.self="emit('close')">
-    <div class="card !shadow-2xl my-12 w-full max-w-md">
-      <div class="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
-        <h2 class="text-sm font-semibold">{{ isEdit ? '编辑价格' : '新增模型' }}</h2>
-        <button @click="emit('close')" class="text-white/40 hover:text-white transition-colors">
+    <div class="card !shadow-2xl my-12 w-full max-w-lg">
+      <div class="px-5 py-4 border-b border-[var(--hairline)] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[var(--fg)]">{{ isEdit ? '编辑模型 · ' + (entry?.id || '') : '新增模型' }}</h2>
+        <button @click="emit('close')" class="text-[var(--fg-3)] hover:text-[var(--fg)] transition-colors">
           <Icon name="close" class="w-5 h-5" />
         </button>
       </div>
 
       <div class="p-5 space-y-4">
-        <div v-if="loading" class="text-center text-sm text-white/40 py-8">加载支持的模型…</div>
+        <div v-if="loading" class="text-center text-sm text-[var(--fg-3)] py-8">加载支持的模型…</div>
 
         <template v-else>
           <!-- model id: dropdown when adding, fixed label when editing -->
@@ -202,7 +202,7 @@ async function save() {
             <label class="lbl">模型</label>
             <SelectMenu v-if="!isEdit" v-model="selectedId" :options="addOptions"
                         placeholder="选择一个支持的模型" />
-            <div v-else class="field font-mono !cursor-default opacity-90">{{ entry?.id }}</div>
+            <div v-else class="field font-mono !cursor-default bg-[#f7f7f9]">{{ entry?.id }}</div>
             <p v-if="!isEdit && !addOptions.length" class="text-[11px] text-amber-600 mt-1.5">
               模型经「渠道管理 → 拉取上游模型」导入。
             </p>
@@ -211,42 +211,42 @@ async function save() {
           <div>
             <label class="lbl">别名</label>
             <input v-model="alias" class="field font-mono" placeholder="可选，对外名" />
-            <p class="text-[11px] text-white/40 mt-1.5">设置后原模型名将不可调用,画图台 / API / 文档都改用别名</p>
+            <p class="text-[11px] text-[var(--fg-3)] mt-1.5">设置后原模型名将不可调用,画图台 / API / 文档都改用别名</p>
           </div>
 
           <!-- read-only param summary, straight from the loaded catalog -->
-          <div v-if="entry" class="rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06] p-3.5 space-y-2.5">
+          <div v-if="entry" class="rounded-xl bg-[#f7f7f9] border border-[#e9e8ee] p-3.5 space-y-2.5">
             <div class="flex items-center gap-2">
-              <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1"
-                    :class="isVideo ? 'bg-rose-500/10 text-rose-600 ring-rose-500/25'
-                                    : 'bg-sky-500/10 text-sky-600 ring-sky-500/25'">
+              <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    :class="isVideo ? 'bg-sky-500/10 text-sky-700'
+                                    : 'bg-violet-500/10 text-violet-700'">
                 {{ isVideo ? '生视频' : (entry.type === 'text' ? '文本' : '生图') }}
               </span>
-              <span class="text-[11px] text-white/45 capitalize">{{ entry.provider }}</span>
-              <span class="ml-auto text-[10px] text-white/30">{{ isCustom ? '档位由价格表决定 · 留空=不上架' : '参数自动加载,普通价留空=该档不上架' }}</span>
+              <span class="text-[11px] text-[var(--fg-3)] capitalize">{{ entry.provider }}</span>
+              <span class="ml-auto text-[10px] text-[var(--fg-3)]">{{ isCustom ? '档位由价格表决定 · 留空=不上架' : '参数自动加载,普通价留空=该档不上架' }}</span>
             </div>
 
             <div class="grid grid-cols-[3.5rem_1fr] gap-x-3 gap-y-1.5 text-[11px]">
-              <span class="text-white/40">比例</span>
+              <span class="text-[var(--fg-3)]">比例</span>
               <div class="flex flex-wrap gap-1">
                 <span v-for="r in (entry.ratios || [])" :key="r" class="ro-chip">{{ r }}</span>
-                <span v-if="!(entry.ratios || []).length" class="text-white/30">—</span>
+                <span v-if="!(entry.ratios || []).length" class="text-[var(--fg-faint)]">—</span>
               </div>
 
               <template v-if="isVideo">
-                <span class="text-white/40">分辨率</span>
+                <span class="text-[var(--fg-3)]">分辨率</span>
                 <div class="flex flex-wrap gap-1">
                   <span v-for="r in storedResolutions" :key="r" class="ro-chip">{{ r }}</span>
-                  <span v-if="!storedResolutions.length" class="text-white/30">—</span>
+                  <span v-if="!storedResolutions.length" class="text-[var(--fg-faint)]">—</span>
                 </div>
-                <span class="text-white/40">时长</span>
+                <span class="text-[var(--fg-3)]">时长</span>
                 <div class="flex flex-wrap gap-1">
                   <span v-for="d in (entry.durations || [])" :key="d" class="ro-chip">{{ d }}</span>
                   <span v-if="!(entry.durations || []).length && (entry.duration_max || 0) > 0" class="ro-chip">{{ entry.duration_min }}–{{ entry.duration_max }}s（区间）</span>
-                  <span v-if="!(entry.durations || []).length && !(entry.duration_max || 0)" class="text-white/30">—</span>
+                  <span v-if="!(entry.durations || []).length && !(entry.duration_max || 0)" class="text-[var(--fg-faint)]">—</span>
                 </div>
-                <span class="text-white/40">参考图</span>
-                <div class="text-white/70">
+                <span class="text-[var(--fg-3)]">参考图</span>
+                <div class="text-[var(--fg-2)]">
                   {{ entry.max_reference_images > 0
                       ? `${entry.max_reference_images} 张 · ${REF_MODE_LABEL[entry.reference_mode] || entry.reference_mode}`
                       : '不支持' }}
@@ -254,20 +254,20 @@ async function save() {
               </template>
 
               <template v-else>
-                <span class="text-white/40">画质</span>
+                <span class="text-[var(--fg-3)]">画质</span>
                 <div class="flex flex-wrap gap-1">
                   <span v-for="r in storedResolutions" :key="r" class="ro-chip">{{ r }}</span>
-                  <span v-if="!storedResolutions.length" class="text-white/30">—</span>
+                  <span v-if="!storedResolutions.length" class="text-[var(--fg-faint)]">—</span>
                 </div>
-                <span class="text-white/40">参考图</span>
-                <div class="text-white/70">{{ entry.max_reference_images > 0 ? `${entry.max_reference_images} 张` : (entry.image_to_image ? '支持' : '不支持') }}</div>
+                <span class="text-[var(--fg-3)]">参考图</span>
+                <div class="text-[var(--fg-2)]">{{ entry.max_reference_images > 0 ? `${entry.max_reference_images} 张` : (entry.image_to_image ? '支持' : '不支持') }}</div>
               </template>
             </div>
           </div>
 
           <!-- 自定义视频模型：可选时长档（渠道模型时长由上游规格带入,只读） -->
           <div v-if="entry && isVideo && isCustom">
-            <label class="lbl">支持时长 <span class="text-white/35">(点选;全不选 = 不限制)</span></label>
+            <label class="lbl">支持时长 <span class="text-[var(--fg-faint)]">(点选;全不选 = 不限制)</span></label>
             <div class="flex flex-wrap gap-1.5">
               <button v-for="d in customDurOpts" :key="d" type="button" @click="toggleDur(d)"
                       class="dur-chip" :class="{ on: durPicks.includes(d) }">{{ d }}</button>
@@ -278,32 +278,32 @@ async function save() {
           <template v-if="entry">
             <div class="space-y-4">
               <div>
-                <label class="lbl">{{ isVideo ? '每秒价格' : (entry.type === 'text' ? '按次价格' : '画质价格') }} <span class="text-white/35">(普通价留空 = 该档不上架;代理价留空 = 跟随普通价)</span></label>
+                <label class="lbl">{{ isVideo ? '每秒价格' : (entry.type === 'text' ? '按次价格' : '画质价格') }} <span class="text-[var(--fg-faint)]">(普通价留空 = 该档不上架;代理价留空 = 跟随普通价)</span></label>
                 <div class="space-y-2">
-                  <div v-if="resolutions.length" class="flex items-center gap-2 text-[10px] text-white/35 pl-14">
+                  <div v-if="resolutions.length" class="flex items-center gap-2 text-[10px] text-[var(--fg-3)] pl-14">
                     <span class="flex-1">普通价</span>
                     <span class="flex-1">代理价</span>
                   </div>
                   <div v-for="r in resolutions" :key="r" class="flex items-center gap-2">
-                    <div class="w-12 shrink-0 text-sm text-white/85 font-mono">{{ r }}</div>
+                    <div class="w-12 shrink-0 text-sm text-[var(--fg)] font-semibold font-mono">{{ r }}</div>
                     <div class="relative flex-1">
-                      <input v-model="imagePrices[r]" type="number" min="1" step="1" class="field !pr-10" placeholder="普通价" />
-                      <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/30 text-[10px]">{{ isVideo ? '积分/s' : '积分' }}</span>
+                      <input v-model="imagePrices[r]" type="number" min="1" step="1" class="field !pr-11" placeholder="普通价" />
+                      <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--fg-faint)] text-[10px]">{{ isVideo ? '积分/s' : '积分' }}</span>
                     </div>
                     <div class="relative flex-1">
                       <input v-model="imagePricesAgent[r]" type="number" min="1" step="1" class="field !pr-10" placeholder="跟随普通" />
                       <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-amber-600 text-[10px]">代理</span>
                     </div>
                   </div>
-                  <p v-if="!resolutions.length" class="text-xs text-white/35">该模型未声明档位</p>
+                  <p v-if="!resolutions.length" class="text-xs text-[var(--fg-3)]">该模型未声明档位</p>
                 </div>
               </div>
 
-              <p v-if="isVideo" class="text-[11px] text-white/40">实付 = 每秒价 × 时长秒数(例:720p 12 积分/s × 8s = 96 积分)</p>
+              <p v-if="isVideo" class="text-[11px] text-[var(--fg-3)]">实付 = 每秒价 × 时长秒数(例:720p 12 积分/s × 8s = 96 积分)</p>
 
               <!-- display weight: admin-set ordering (not a catalog param) -->
               <div>
-                <label class="lbl">展示权重 <span class="text-white/35">(数值越大,在下拉 / 列表中越靠前;相同权重按新建时间)</span></label>
+                <label class="lbl">展示权重 <span class="text-[var(--fg-faint)]">(数值越大,在下拉 / 列表中越靠前;相同权重按新建时间)</span></label>
                 <input v-model="weight" type="number" step="1" class="field" placeholder="0" />
               </div>
             </div>
@@ -325,36 +325,39 @@ async function save() {
 .lbl {
   display: block;
   font-size: 0.72rem;
-  font-weight: 500;
-  color: rgb(255 255 255 / 0.55);
+  font-weight: 600;
+  color: var(--fg-3);
   margin-bottom: 0.4rem;
 }
 
 /* custom video duration pick chip */
 .dur-chip {
   display: inline-flex; align-items: center;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.72rem; font-weight: 500;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.75rem; font-weight: 600;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  border-radius: 0.5rem;
-  color: rgb(255 255 255 / 0.6);
-  background: rgb(255 255 255 / 0.04);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  transition: background 0.15s ease, color 0.15s ease;
+  border-radius: 0.55rem;
+  color: #57555f;
+  background: #f3f3f5;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.dur-chip:hover { background: rgb(255 255 255 / 0.08); color: white; }
-.dur-chip.on { background: rgb(255 255 255 / 0.9); color: rgb(15 23 42); }
+.dur-chip:hover { color: #14131a; }
+.dur-chip.on {
+  background: rgba(124, 58, 237, 0.1);
+  color: #6d28d9;
+  box-shadow: inset 0 0 0 1.5px #7c3aed;
+}
 
 /* read-only param chip */
 .ro-chip {
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.45rem;
+  padding: 0.12rem 0.48rem;
   font-size: 0.68rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   border-radius: 0.4rem;
-  color: rgb(255 255 255 / 0.7);
-  background: rgb(255 255 255 / 0.05);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  color: #57555f;
+  background: #fff;
+  border: 1px solid #e9e8ee;
 }
 </style>

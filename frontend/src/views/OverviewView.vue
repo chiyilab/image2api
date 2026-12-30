@@ -381,7 +381,7 @@ onUnmounted(() => clearInterval(timer))
 .ov-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgb(24 24 27 / 0.12); background: var(--surface-solid); font-size: 13px; font-weight: 600; color: var(--fg); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .ov-btn:hover { border-color: rgb(24 24 27 / 0.3); box-shadow: 0 4px 12px rgb(24 24 27 / 0.08); }
 
-.panel { background: var(--surface-solid); border: 1px solid rgb(24 24 27 / 0.07); border-radius: 18px; box-shadow: 0 1px 2px rgb(24 24 27 / 0.03), 0 12px 32px -22px rgb(24 24 27 / 0.16), inset 0 1px 0 #fff; }
+.panel { background: #fff; border: 1px solid #e9e8ee; border-radius: 16px; box-shadow: 0 1px 2px rgb(20 19 26 / 0.025), 0 12px 28px -22px rgb(20 19 26 / 0.12); }
 .panel-h { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 0; }
 .panel-h h3 { font-size: 14px; font-weight: 800; color: var(--fg); letter-spacing: -0.01em; }
 .more { font-size: 12px; font-weight: 600; color: var(--fg-3); text-decoration: none; }
@@ -406,7 +406,7 @@ onUnmounted(() => clearInterval(timer))
 .delta--up { color: #15803d; } .delta--down { color: #dc2626; } .delta--flat { color: var(--fg-3); }
 
 .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.chip { display: flex; align-items: center; gap: 13px; padding: 15px 18px; background: var(--surface-solid); border: 1px solid rgb(24 24 27 / 0.07); border-radius: 16px; box-shadow: 0 8px 24px -20px rgb(24 24 27 / 0.18); transition: border-color .15s ease; }
+.chip { display: flex; align-items: center; gap: 13px; padding: 15px 18px; background: #fff; border: 1px solid #e9e8ee; border-radius: 16px; box-shadow: 0 8px 24px -20px rgb(20 19 26 / 0.14); transition: border-color .15s ease; }
 .chip:hover { border-color: rgb(124 58 237 / 0.24); }
 .chip-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #fff; box-shadow: 0 6px 14px -6px rgb(124 58 237 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.25); flex-shrink: 0; }
 .chip-num { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; color: var(--fg); font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -434,7 +434,7 @@ onUnmounted(() => clearInterval(timer))
 .list--pad { padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 14px; }
 .empty { padding: 28px 0; text-align: center; font-size: 12.5px; color: var(--fg-3); }
 .row { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 12px; }
-.row:hover { background: #f7f7f8; }
+.row:hover { background: #faf9fd; }
 .row-main { flex: 1; min-width: 0; }
 .row-name { font-size: 13.5px; font-weight: 700; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-sub { margin-top: 2px; font-size: 11.5px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -469,7 +469,7 @@ onUnmounted(() => clearInterval(timer))
 .mini-s { margin-top: 2px; font-size: 11.5px; color: var(--fg-3); }
 
 .ov-act { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 10px; font-size: 12.5px; }
-.ov-act:hover { background: #f7f7f8; }
+.ov-act:hover { background: #faf9fd; }
 .ov-act-kind { width: 32px; font-size: 11px; font-weight: 700; color: var(--fg-3); }
 .ov-act-model { width: 170px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
 .ov-act-prompt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }

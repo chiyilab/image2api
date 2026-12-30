@@ -219,7 +219,7 @@ onMounted(load)
   color: white;
   background: rgb(244 63 94 / 0.25);
 }
-.chk { accent-color: rgb(244 63 94); width: 0.9rem; height: 0.9rem; cursor: pointer; }
+.chk { accent-color: #7c3aed; width: 0.95rem; height: 0.95rem; cursor: pointer; }
 .pg { min-width: 1.75rem; padding: 0.3rem 0.55rem; font-size: 0.72rem; font-weight: 500; text-align: center; border-radius: 0.45rem; color: var(--fg-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); transition: background 0.15s, color 0.15s; }
 .pg:hover:not(.pg-on) { background: var(--hover); color: var(--fg); }
 .pg-on { background: var(--surface-solid); color: rgb(15 23 42); box-shadow: none; }

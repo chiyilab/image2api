@@ -826,24 +826,43 @@ function onKey(e) {
   else if (e.key === 'ArrowRight') focusStep(1)
 }
 
+function onPromptKeydown(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault()
+    run()
+  }
+}
+
+function onPaste(e) {
+  if (maxRefs.value <= 0) return
+  const items = Array.from(e.clipboardData?.items || [])
+  const files = items
+    .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+    .map((it) => it.getAsFile())
+    .filter(Boolean)
+  if (!files.length) return
+  e.preventDefault()
+  addFiles(files)
+  flash('已从剪贴板添加参考图')
+}
+
 onMounted(async () => {
   refreshMe()   // pull the latest real balance
   const [mm, pp, dp] = await Promise.all([api('/managed-models'), api('/video-presets'), api('/deai-pricing')])
   allModels.value = mm.data?.data || []
   presets.value = pp.data?.data || []
   if (dp.ok && dp.data) deaiPricing.value = dp.data
-  // Pre-fill from query string (?prompt=...&model=...) — used by the home
-  // page's example cards to seed the form in one click.
+  // Pre-fill from query string (?prompt=...&model=...&ratio=...&resolution=...)
+  // — used by the home page's promptBox & example cards to seed the form in one click.
   const qPrompt = String(route.query.prompt || '')
   const qModel = String(route.query.model || '')
+  const qRatio = String(route.query.ratio || '')
+  const qRes = String(route.query.resolution || '')
   if (qPrompt) prompt.value = qPrompt
   let selected = null
   if (qModel) {
     selected = allModels.value.find((m) => m.id === qModel && m.sellable)
   }
-  // If the draft already points at a still-available model AND no fresher
-  // intent came in from the URL, keep the draft as-is. Otherwise fall back to
-  // the first usable model.
   const draftModel = !qModel && modelId.value
     ? allModels.value.find((m) => m.id === modelId.value && m.sellable)
     : null
@@ -851,17 +870,16 @@ onMounted(async () => {
     selected = allModels.value.find((m) => m.sellable && m.type === 'image')
       || allModels.value.find((m) => m.sellable)
   }
-  // Always re-apply defaults — even when restoring the persisted draft model —
-  // so a stale ratio/resolution that the model no longer supports (e.g. a saved
-  // "2K" for a model that's now 1K-only) is normalized to a valid, priced tier
-  // instead of being sent as-is and rejected with "unsupported or unpriced".
   const chosen = selected || draftModel
   if (chosen) {
     mode.value = chosen.type
     modelId.value = chosen.id
     applyModelDefaults()
+    if (qRatio && ratios.value.includes(qRatio)) ratio.value = qRatio
+    if (qRes && resolutions.value.includes(qRes)) resolution.value = qRes
   }
   window.addEventListener('keydown', onKey)
+  window.addEventListener('paste', onPaste)
   // Fill the grid with the user's recent results, then refresh every 3s so
   // finished tasks (incl. gateway-timed-out ones) land without a reload.
   loadHistory()
@@ -869,6 +887,7 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKey)
+  window.removeEventListener('paste', onPaste)
   clearInterval(pollTimer)
   stopAudio()
   for (const r of refImages.value) if (r.mediaUrl) URL.revokeObjectURL(r.mediaUrl)
@@ -879,7 +898,7 @@ onUnmounted(() => {
   <section class="theme-text studio-shell relative grid lg:grid-cols-[392px_minmax(0,1fr)] gap-6 xl:gap-7">
     <!-- LEFT: controls — never locked. 生成 fires an independent task each click,
          so several generations can run at once (concurrent). -->
-    <div class="studio-panel card relative p-5 md:p-6 space-y-4 lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100vh-7.5rem)] lg:flex-col self-start overflow-hidden">
+    <div class="studio-panel card relative p-5 md:p-6 space-y-4 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col self-start overflow-hidden">
       <div class="studio-head">
         <div class="flex items-center gap-2.5">
           <span class="studio-mark"><Icon name="spark" class="w-3.5 h-3.5" /></span>
@@ -924,11 +943,18 @@ onUnmounted(() => {
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <label class="studio-label !mb-0">提示词</label>
-            <span class="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-violet-500">{{ prompt.length }}</span>
+            <div class="flex items-center gap-2">
+              <button v-if="prompt.trim()" type="button" @click="prompt = ''"
+                      class="text-[11px] font-medium text-slate-400 hover:text-violet-600 transition-colors">
+                清空
+              </button>
+              <span class="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-violet-500">{{ prompt.length }}</span>
+            </div>
           </div>
           <div class="prompt-shell">
-            <textarea v-model="prompt" rows="4" class="field prompt-input resize-none disabled:opacity-60 disabled:cursor-not-allowed"
-                      placeholder="描述想要的画面…如：黄昏时分,金色麦田里奔跑的金毛猎犬,电影感"></textarea>
+            <textarea v-model="prompt" rows="4" @keydown="onPromptKeydown"
+                      class="field prompt-input resize-none disabled:opacity-60 disabled:cursor-not-allowed"
+                      placeholder="描述想要的画面…如：黄昏时分,金色麦田里奔跑的金毛猎犬,电影感（Ctrl/⌘+Enter 生成）"></textarea>
           </div>
         </div>
 
@@ -996,13 +1022,19 @@ onUnmounted(() => {
 
         <!-- reference images -->
         <div v-if="maxRefs > 0">
-          <label class="studio-label">
-            {{ refMode === 'frame' && mode === 'video' ? '首尾帧' : '参考图' }}
-            <span class="text-slate-400 font-normal">
-              (最多 {{ maxRefs }} 张{{ supportsMediaRefs && refMode !== 'frame' && mode === 'video' ? ` · ${refKindsLabel}` : '' }}{{ refMode === 'frame' && mode === 'video' ? (maxRefs >= 2 ? ' · 首帧/末帧' : ' · 首帧') : '' }} · 单文件 ≤20MB)
-            </span>
-            <span v-if="refsRequired" class="text-rose-500">*</span>
-          </label>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label class="studio-label !mb-0">
+              {{ refMode === 'frame' && mode === 'video' ? '首尾帧' : '参考图' }}
+              <span class="text-slate-400 font-normal">
+                (最多 {{ maxRefs }} 张{{ supportsMediaRefs && refMode !== 'frame' && mode === 'video' ? ` · ${refKindsLabel}` : '' }}{{ refMode === 'frame' && mode === 'video' ? (maxRefs >= 2 ? ' · 首帧/末帧' : ' · 首帧') : '' }} · ≤20MB)
+              </span>
+              <span v-if="refsRequired" class="text-rose-500">*</span>
+            </label>
+            <button v-if="refImages.length" type="button" @click="clearRefs"
+                    class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition-colors shrink-0">
+              清空
+            </button>
+          </div>
           <!-- 参考图 / 首尾帧 分段切换 — 仅两种模式都支持时显示，单独一行 -->
           <div v-if="supportsBoth" class="inline-flex p-0.5 mb-2 rounded-lg bg-slate-100 gap-0.5">
             <button v-for="opt in [{ v: 'asset', label: '参考图' }, { v: 'frame', label: '首尾帧' }]" :key="opt.v"
@@ -1086,6 +1118,11 @@ onUnmounted(() => {
         <span v-if="price != null && !canAfford" class="text-xs text-rose-200 leading-none">积分不足</span>
       </button>
 
+      <div v-if="price != null && !canAfford" class="flex items-center justify-between text-xs px-1">
+        <span class="text-rose-500">当前余额 {{ creditsLabel }}，还差 {{ pointsLabel(price * batchCount - credits) }}</span>
+        <router-link to="/settings" class="font-bold text-violet-600 hover:underline">去充值 →</router-link>
+      </div>
+
       <!-- Validation / upload errors (model/prompt/ref/price/credits/oversized
            image). The `error` ref had no render target before, so these messages
            were silently swallowed. -->
@@ -1104,7 +1141,16 @@ onUnmounted(() => {
             <span class="stage-count tabular-nums">{{ focusIdx + 1 }} / {{ displayItems.length }}</span>
           </div>
           <div v-if="focused && focused.status === 'done' && focused.url" class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" class="stage-act" @click="copyPrompt(focused)" title="复制提示词">
+            <button v-if="focused.kind !== 'video'" type="button" class="stage-act" @click="copyImage(focused.url)" title="复制图片">
+              <Icon name="copy" class="w-3.5 h-3.5" /> 复制图
+            </button>
+            <button v-if="focused.kind === 'video' ? (refMode === 'frame' && maxRefs > 0) : (maxRefs > 0)"
+                    type="button" class="stage-act"
+                    @click="focused.kind === 'video' ? useVideoFrame(focused) : useAsRef(focused)"
+                    :title="focused.kind === 'video' ? '把末帧设为首帧' : '加入参考图'">
+              <Icon name="plus" class="w-3.5 h-3.5" /> {{ focused.kind === 'video' ? '末帧作首帧' : '作参考图' }}
+            </button>
+            <button v-if="focused.prompt" type="button" class="stage-act" @click="copyPrompt(focused)" title="复制提示词">
               <Icon name="copy" class="w-3.5 h-3.5" /> 提示词
             </button>
             <a :href="focused.url" :download="(focused.url || '').split('/').pop()" class="stage-act" title="下载">
@@ -1112,6 +1158,9 @@ onUnmounted(() => {
             </a>
             <button v-if="focused.kind !== 'video'" type="button" class="stage-act" @click="lightbox = focused" title="放大查看">
               <Icon name="image" class="w-3.5 h-3.5" /> 放大
+            </button>
+            <button type="button" class="stage-act stage-act--danger" @click="deleteItem(focused)" title="删除作品">
+              <Icon name="trash" class="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1772,6 +1821,10 @@ onUnmounted(() => {
   transition: color .15s ease, border-color .15s ease, background .15s ease;
 }
 .stage-act:hover { color: #6d28d9; border-color: rgb(124 58 237 / 0.35); background: #faf8ff; }
+.stage-act--danger:hover { color: #dc2626; border-color: rgb(225 29 72 / 0.35); background: #fff1f2; }
+@media (hover: none) {
+  .thumb-card .opacity-0 { opacity: 1 !important; }
+}
 
 .stage-frame {
   box-shadow:
