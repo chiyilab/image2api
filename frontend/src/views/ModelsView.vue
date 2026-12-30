@@ -254,7 +254,7 @@ onMounted(loadModels)
 </template>
 
 <style scoped>
-.m-kpi-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, rgb(139 92 246 / 0.14), rgb(124 58 237 / 0.08)); color: #7c3aed; box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.14); flex-shrink: 0; }
+.m-kpi-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #f1f1f2; color: #111113; box-shadow: inset 0 0 0 1px #e7e7e9; flex-shrink: 0; }
 .m-kpi-ic--green { background: rgb(16 185 129 / 0.1); color: #059669; box-shadow: inset 0 0 0 1px rgb(16 185 129 / 0.2); }
 
 /* --- type tag：图像品牌紫 / 视频天空蓝 / 文本中性墨 --- */
@@ -264,7 +264,7 @@ onMounted(loadModels)
   font-size: 12px; font-weight: 600; white-space: nowrap;
 }
 .kind-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.85; }
-.kind-image { background: rgb(124 58 237 / 0.1); color: #6d28d9; box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.14); }
+.kind-image { background: #111113; color: #ffffff; box-shadow: inset 0 0 0 1px #111113; }
 .kind-video { background: rgb(14 165 233 / 0.1); color: #0284c7; box-shadow: inset 0 0 0 1px rgb(14 165 233 / 0.16); }
 
 /* --- pricing chip: 档位 + 普通价(绿) + 代理价(琥珀) --- */
@@ -309,12 +309,12 @@ onMounted(loadModels)
   background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
   transition: transform 0.18s;
 }
-.listing-switch.on { background: linear-gradient(135deg, #8b5cf6, #7c3aed); box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.3); }
+.listing-switch.on { background: #111113; box-shadow: inset 0 0 0 1px #111113; }
 .listing-switch.on span { transform: translateX(1.08rem); }
 .listing-switch.blocked { opacity: 0.45; cursor: not-allowed; }
 .listing-switch:not(.blocked):hover { box-shadow: inset 0 0 0 1px rgb(24 24 27 / 0.24); }
 .block-tip { font-size: 10px; font-weight: 700; color: #b45309; white-space: nowrap; }
-.kind-text { background: #f3f3f5; color: #57555f; box-shadow: inset 0 0 0 1px #e9e8ee; }
+.kind-text { background: #f3f3f5; color: #57555f; box-shadow: inset 0 0 0 1px #e7e7e9; }
 
 /* --- compact square icon button for the actions column --- */
 .act {

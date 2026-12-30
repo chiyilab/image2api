@@ -41,7 +41,7 @@ const roleLabel = (r) => ({ user: '用户', agent: '代理', admin: '管理员' 
 // 头像淡彩：按用户名哈希出固定的一对浅底深字色
 const AVATAR_TONES = [
   ['#dbeafe', '#1d4ed8'], ['#dcfce7', '#15803d'], ['#fef3c7', '#b45309'],
-  ['#fce7f3', '#be185d'], ['#ede9fe', '#6d28d9'], ['#cffafe', '#0e7490'],
+  ['#fce7f3', '#be185d'], ['#f1f1f2', '#111113'], ['#cffafe', '#0e7490'],
   ['#fee2e2', '#b91c1c'], ['#ffedd5', '#c2410c'], ['#ecfccb', '#4d7c0f'],
 ]
 const avatarStyle = (u) => {
@@ -350,12 +350,12 @@ async function doRecharge() {
             <td class="px-3 py-3.5 align-middle">
               <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap"
                     :class="u.role === 'admin'
-                      ? 'bg-violet-500/10 text-violet-700'
+                      ? 'bg-[#111113] text-white'
                       : u.role === 'agent'
                         ? 'bg-amber-500/10 text-amber-700'
                         : 'bg-[#f3f3f5] text-[#57555f]'">
                 <span class="w-1.5 h-1.5 rounded-full"
-                      :class="u.role === 'admin' ? 'bg-violet-600' : u.role === 'agent' ? 'bg-amber-500' : 'bg-slate-400'"></span>
+                      :class="u.role === 'admin' ? 'bg-white' : u.role === 'agent' ? 'bg-amber-500' : 'bg-slate-400'"></span>
                 {{ roleLabel(u.role) }}
               </span>
             </td>
@@ -621,8 +621,8 @@ async function doRecharge() {
 .utable tbody td:last-child { background: var(--surface-solid); }
 /* 吸底格是定位元素，会盖住行分隔线——给它补同款底边框 */
 .utable tbody tr:not(:last-child) td:last-child { box-shadow: -10px 0 14px -10px rgb(15 23 42 / 0.14), inset 0 -1px 0 #e9e8ee; }
-.utable tbody tr:hover td:last-child { background: #faf9fd; }
-.utable tbody tr.row-on td:last-child { background: #f5f3ff; }
+.utable tbody tr:hover td:last-child { background: #fafafa; }
+.utable tbody tr.row-on td:last-child { background: #f1f1f2; }
 
 /* --- icon-only action buttons */
 .act {
@@ -661,7 +661,7 @@ async function doRecharge() {
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.3);
   transition: transform 0.18s ease;
 }
-.sw-on { background: #7c3aed; box-shadow: inset 0 0 0 1px #7c3aed; }
+.sw-on { background: #111113; box-shadow: inset 0 0 0 1px #111113; }
 .sw-on .sw-thumb { transform: translateX(calc(2.25rem - 1.3rem)); }
 
 /* --- numbered pagination buttons */

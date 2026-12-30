@@ -213,7 +213,7 @@ onMounted(refresh)
         <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
         <div class="absolute top-3 left-3 flex items-center gap-1.5">
           <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-semibold ring-1"
-                :class="rec.kind === 'hero' ? 'bg-violet-500/30 text-violet-100 ring-violet-400/45'
+                :class="rec.kind === 'hero' ? 'bg-white/20 text-white ring-white/35'
                        : 'bg-sky-500/25 text-sky-100 ring-sky-400/40'">
             {{ rec.kind }}
           </span>
@@ -268,8 +268,8 @@ onMounted(refresh)
 
           <div class="p-5 space-y-4">
             <!-- live preview — click or drag an image here to upload as 底图 -->
-            <div class="relative rounded-2xl overflow-hidden border border-[#e9e8ee] aspect-[5/2] bg-[#14131a] cursor-pointer transition-all"
-                 :class="scDragOver ? 'ring-2 ring-violet-500' : ''"
+            <div class="relative rounded-2xl overflow-hidden border border-[#e7e7e9] aspect-[5/2] bg-[#111113] cursor-pointer transition-all"
+                 :class="scDragOver ? 'ring-2 ring-[#111113]' : ''"
                  :style="bgFor(form.image)"
                  @click="pickShowcaseImg" @drop="onScDrop" @dragover.prevent="scDragOver = true" @dragleave="scDragOver = false">
               <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
@@ -358,7 +358,7 @@ onMounted(refresh)
             <div v-if="!recentFiles.length" class="text-center text-xs text-[color:var(--fg-faint)] py-10">尚未有生成过的图片</div>
             <div v-else class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
               <button v-for="f in recentFiles" :key="f.name" type="button" @click="pickImage(f)"
-                      class="relative aspect-square rounded-lg overflow-hidden ring-1 ring-[#e9e8ee] hover:ring-2 hover:ring-violet-500 transition-all">
+                      class="relative aspect-square rounded-lg overflow-hidden ring-1 ring-[#e7e7e9] hover:ring-2 hover:ring-[#111113] transition-all">
                 <img :src="generatedUrl(f.name)" loading="lazy" class="w-full h-full object-cover" />
               </button>
             </div>

@@ -147,7 +147,7 @@ const statusDot = (s) => ({
 // Source: backend stamps "v1" (API key), "user" (画图台), "admin" (后台测试模型).
 const sourceLabel = (s) => ({ v1: 'API', user: '画图台', admin: '测试' }[s] || '画图台')
 const sourcePill = (s) => ({
-  v1:    'bg-violet-500/12 text-violet-700 ring-violet-500/25',
+  v1:    'bg-[#111113]/8 text-[#111113] ring-[#111113]/15',
   admin: 'bg-amber-500/12 text-amber-700 ring-amber-500/25',
   user:  'bg-sky-500/12 text-sky-700 ring-sky-500/25',
 }[s] || 'bg-sky-500/12 text-sky-700 ring-sky-500/25')
@@ -231,7 +231,7 @@ const sourcePill = (s) => ({
             <td class="px-4 py-3.5 align-middle text-center">
               <button v-if="e.status === 'success' && e.file && e.source !== 'v1'"
                       @click="openPreview(e)"
-                      class="block w-12 h-12 mx-auto rounded-lg overflow-hidden ring-1 ring-[#e9e8ee] hover:ring-2 hover:ring-violet-500 transition-all">
+                      class="block w-12 h-12 mx-auto rounded-lg overflow-hidden ring-1 ring-[#e7e7e9] hover:ring-2 hover:ring-[#111113] transition-all">
                 <img v-if="e.kind !== 'video' || !thumbFail[e.id]" :src="thumbUrl(e.file)" loading="lazy"
                      class="w-full h-full object-cover"
                      @error="e.kind === 'video' && (thumbFail[e.id] = true)" />
@@ -268,7 +268,7 @@ const sourcePill = (s) => ({
               <div class="font-mono text-xs text-white/90 break-all" :title="e.model">{{ e.model }}</div>
               <div class="mt-1 flex items-center gap-1.5 min-w-0">
                 <span class="text-[10px] uppercase tracking-wider font-semibold truncate min-w-0"
-                      :class="e.kind === 'video' ? 'text-sky-600' : 'text-violet-700'">
+                      :class="e.kind === 'video' ? 'text-sky-600' : 'text-[#111113]'">
                   {{ e.kind === 'video' ? '视频' : '图像' }}
                   <span v-if="e.provider" class="text-white/30 ml-1">· {{ e.provider }}</span>
                 </span>
@@ -409,9 +409,9 @@ const sourcePill = (s) => ({
   border-bottom: 1px solid var(--hairline);
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
-.log-row:hover td { background: #faf9fd; }
+.log-row:hover td { background: #fafafa; }
 .log-row:hover td:first-child {
-  box-shadow: inset 2px 0 0 rgba(124, 58, 237, 0.5);
+  box-shadow: inset 2px 0 0 #111113;
 }
 .log-row:last-child td { border-bottom: none; }
 

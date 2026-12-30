@@ -244,8 +244,8 @@ defineExpose({ startEdit, commitNote })
   overflow: hidden;
 }
 .cv-node.is-selected {
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 3.5px rgb(124 58 237 / 0.24), 0 20px 44px -14px rgb(124 58 237 / 0.34);
+  border-color: #111113;
+  box-shadow: 0 0 0 3px rgb(17 17 19 / 0.16), 0 20px 44px -14px rgb(0 0 0 / 0.28);
 }
 .cv-node:active {
   cursor: grabbing;
@@ -290,10 +290,10 @@ defineExpose({ startEdit, commitNote })
   overflow: hidden;
 }
 
-/* 笔记 = 淡紫便签 + 顶部品牌紫细条 */
+/* 笔记 = 极简白底 + 顶部墨黑细条 */
 .cv-node--note {
-  background: linear-gradient(180deg, #fdfbff 0%, #f5f0ff 100%);
-  border-color: rgb(124 58 237 / 0.22);
+  background: linear-gradient(180deg, #ffffff 0%, #f6f6f7 100%);
+  border-color: #e7e7e9;
   cursor: text;
 }
 .cv-node--note::before {
@@ -303,7 +303,7 @@ defineExpose({ startEdit, commitNote })
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, #8b5cf6, #7c3aed, #6d28d9);
+  background: #111113;
   z-index: 2;
   pointer-events: none;
 }
@@ -333,9 +333,9 @@ html.dark .cv-node--note {
 }
 
 .cv-node--gen {
-  border: 1.5px dashed rgb(124 58 237 / 0.4);
-  background: #fbfaff;
-  color: #6d28d9;
+  border: 1.5px dashed rgb(17 17 19 / 0.35);
+  background: #fafafa;
+  color: #111113;
   font-size: 13px;
   font-weight: 600;
 }
@@ -352,10 +352,7 @@ html.dark .cv-node--note {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background:
-    radial-gradient(130% 130% at 15% 0%, rgb(139 92 246 / 0.14), transparent 55%),
-    radial-gradient(130% 130% at 85% 100%, rgb(124 58 237 / 0.1), transparent 55%),
-    #fcfbff;
+  background: #fafafa;
 }
 .cv-node__gen::after {
   content: '';
@@ -377,22 +374,21 @@ html.dark .cv-node--note {
 }
 .cv-node__genlabel {
   letter-spacing: 2px;
-  color: #6d28d9;
+  color: #111113;
 }
 .cv-node__gensub {
   font-size: 11px;
   font-weight: 500;
-  color: #8b7aa8;
+  color: #71717a;
 }
 .cv-node__spin {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 3px solid rgb(124 58 237 / 0.16);
-  border-top-color: #7c3aed;
-  border-right-color: #a78bfa;
+  border: 3px solid rgb(17 17 19 / 0.12);
+  border-top-color: #111113;
+  border-right-color: #71717a;
   animation: cv-spin 0.9s linear infinite;
-  filter: drop-shadow(0 0 10px rgb(124 58 237 / 0.3));
 }
 @keyframes cv-spin {
   to { transform: rotate(360deg); }
@@ -434,16 +430,16 @@ html.dark .cv-node--note {
   height: 15px;
   border-radius: 50%;
   background: #fff;
-  border: 2.5px solid #7c3aed;
-  box-shadow: 0 2px 8px rgb(124 58 237 / 0.28);
+  border: 2.5px solid #111113;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
   transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 .cv-port:hover::after, .cv-port:focus-visible::after, .cv-port.is-active::after {
   transform: scale(1.28);
-  box-shadow: 0 0 0 5px rgb(124 58 237 / 0.18), 0 2px 10px rgb(124 58 237 / 0.35);
+  box-shadow: 0 0 0 5px rgb(17 17 19 / 0.12), 0 2px 10px rgb(0 0 0 / 0.25);
 }
-.cv-port.is-active::after { background: #7c3aed; }
-.cv-port:focus-visible { outline: 2px solid #7c3aed; outline-offset: -2px; border-radius: 50%; }
+.cv-port.is-active::after { background: #111113; }
+.cv-port:focus-visible { outline: 2px solid #111113; outline-offset: -2px; border-radius: 50%; }
 .cv-port--top { top: -17px; left: 50%; transform: translateX(-50%); }
 .cv-port--right { right: -17px; top: 50%; transform: translateY(-50%); }
 .cv-port--bottom { bottom: -17px; left: 50%; transform: translateX(-50%); }
@@ -458,8 +454,8 @@ html.dark .cv-node--note {
   height: 16px;
   border-radius: 5px;
   background: #fff;
-  border: 1.5px solid #7c3aed;
-  box-shadow: 0 2px 6px rgb(124 58 237 / 0.25);
+  border: 1.5px solid #111113;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
   cursor: nwse-resize;
   z-index: 3;
 }
@@ -499,9 +495,9 @@ html.dark .cv-node--note {
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 .cv-tools button:hover {
-  background: #f5f3ff;
-  color: #6d28d9;
-  border-color: rgb(124 58 237 / 0.3);
+  background: #f1f1f2;
+  color: #111113;
+  border-color: rgb(17 17 19 / 0.25);
 }
 .cv-tools__del {
   color: #dc2626 !important;

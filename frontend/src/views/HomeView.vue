@@ -1,147 +1,157 @@
 <template>
   <div class="home">
 
-    <!-- Hero：v3 极简宣言 + 双层创作指挥台 + 五列错落全幅画廊 -->
-    <section class="hero">
-      <div class="hero-bg" aria-hidden="true"></div>
-
-      <div class="hero-inner">
-        <router-link to="/user" class="status-pill">
+    <!-- Hero：v5 H3 杂志双栏排版（左 540px 宣言 + PromptBox + 3 条灵感；右 1 大 + 3 小错落画廊） -->
+    <section class="h3-hero">
+      <div class="h3-left">
+        <div class="h3-status">
           <i class="status-dot"></i>
-          <span>{{ modelsLoaded ? `${onlineModels.length} 个模型在线` : '多模型在线' }} · {{ hasVideo ? '图像与视频' : '图像' }}一站创作</span>
-          <Icon name="arrow" :size="12" />
-        </router-link>
+          <span>{{ modelsLoaded ? `${onlineModels.length} 个模型在线` : '多模型在线' }} · {{ hasVideo ? '图像与视频一站创作' : '图像创作' }}</span>
+        </div>
 
-        <h1 class="hero-title">让想象，<span class="hero-accent">即刻成画</span></h1>
-        <p class="hero-sub">{{ site.subtitle || '输入一句话，或拖入一张图，生成你的专属视觉作品' }}</p>
+        <h1 class="h3-slogan">想到，<br>就看到。</h1>
+        <p class="h3-sub">{{ site.subtitle || '写一句话，或放一张图。' }}</p>
 
-        <!-- v3 PromptBox：多行输入 + 底部模式/模型/参数栏 + 紫罗兰生成按钮 -->
-        <div class="composer-wrap">
-          <div class="prompt-box" :class="{ focused: boxFocused }">
-            <textarea
-              ref="inputRef"
-              v-model="prompt"
-              rows="2"
-              class="prompt-input"
-              placeholder="描述你想要的画面，如：黄昏麦田里奔跑的金毛…"
-              @focus="boxFocused = true"
-              @blur="boxFocused = false"
-              @keydown="onPromptKeydown"
-            ></textarea>
+        <!-- PromptBox -->
+        <div class="pbox" :class="{ focused: boxFocused }">
+          <textarea
+            ref="inputRef"
+            v-model="prompt"
+            rows="3"
+            class="pbox-input"
+            placeholder="描述你想要的画面…"
+            @focus="boxFocused = true"
+            @blur="boxFocused = false"
+            @keydown="onPromptKeydown"
+          ></textarea>
 
-            <div class="prompt-bar">
-              <!-- 生图 / 生视频 分段切换 -->
-              <div class="v3-seg" role="tablist" aria-label="创作模式">
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="heroMode === 'image'"
-                  class="v3-seg-btn"
-                  :class="{ on: heroMode === 'image' }"
-                  @click="setHeroMode('image')"
-                >
-                  <Icon name="image" :size="13" />
-                  <span>生图</span>
-                </button>
-                <button
-                  v-if="hasVideo"
-                  type="button"
-                  role="tab"
-                  :aria-selected="heroMode === 'video'"
-                  class="v3-seg-btn"
-                  :class="{ on: heroMode === 'video' }"
-                  @click="setHeroMode('video')"
-                >
-                  <Icon name="video" :size="13" />
-                  <span>生视频</span>
-                </button>
-              </div>
-
-              <!-- 模型选择器 -->
-              <div v-if="modeModels.length" class="bar-select">
-                <SelectMenu
-                  v-model="selectedModelId"
-                  :options="modelOptions"
-                  placeholder="选择模型"
-                  mono
-                  compact
-                />
-              </div>
-
-              <!-- 比例 · 画质 / 分辨率 联合胶囊 -->
-              <div ref="paramMenuRef" class="relative bar-param-wrap">
-                <button
-                  type="button"
-                  class="param-trigger"
-                  :aria-expanded="paramOpen"
-                  @click.stop="paramOpen = !paramOpen"
-                >
-                  <span>{{ paramSummary }}</span>
-                  <Icon name="chevron" :size="13" class="param-chev" :class="{ open: paramOpen }" />
-                </button>
-
-                <transition name="pop">
-                  <div v-if="paramOpen" class="param-popover" @click.stop>
-                    <div v-if="availableRatios.length" class="pp-group">
-                      <div class="pp-label">比例</div>
-                      <div class="pp-opts">
-                        <button
-                          v-for="r in availableRatios"
-                          :key="r"
-                          type="button"
-                          class="pp-opt"
-                          :class="{ on: selectedRatio === r }"
-                          @click="selectedRatio = r"
-                        >{{ r }}</button>
-                      </div>
-                    </div>
-                    <div v-if="availableQualities.length" class="pp-group">
-                      <div class="pp-label">{{ heroMode === 'video' ? '分辨率' : '画质' }}</div>
-                      <div class="pp-opts">
-                        <button
-                          v-for="q in availableQualities"
-                          :key="q"
-                          type="button"
-                          class="pp-opt"
-                          :class="{ on: selectedQuality === q }"
-                          @click="selectedQuality = q"
-                        >{{ q }}</button>
-                      </div>
-                    </div>
-                  </div>
-                </transition>
-              </div>
-
-              <span class="bar-spacer"></span>
-
-              <button type="button" class="gen-btn" @click="go" aria-label="生成">
-                <span>生成</span>
-                <Icon name="arrow" :size="14" class="gen-arrow" />
+          <div class="pbox-bar">
+            <div class="v5-seg" role="tablist" aria-label="创作模式">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="heroMode === 'image'"
+                class="v5-seg-btn"
+                :class="{ on: heroMode === 'image' }"
+                @click="setHeroMode('image')"
+              >
+                <Icon name="image" :size="13" />
+                <span>生图</span>
+              </button>
+              <button
+                v-if="hasVideo"
+                type="button"
+                role="tab"
+                :aria-selected="heroMode === 'video'"
+                class="v5-seg-btn"
+                :class="{ on: heroMode === 'video' }"
+                @click="setHeroMode('video')"
+              >
+                <Icon name="video" :size="13" />
+                <span>生视频</span>
               </button>
             </div>
-          </div>
 
-          <!-- 灵感胶囊 -->
-          <div class="ideas">
-            <button
-              v-for="t in tips"
-              :key="t"
-              type="button"
-              class="idea-pill"
-              @click="prompt = t; go()"
-            >{{ t }}</button>
+            <div v-if="modeModels.length" class="bar-select">
+              <SelectMenu
+                v-model="selectedModelId"
+                :options="modelOptions"
+                placeholder="选择模型"
+                mono
+                compact
+              />
+            </div>
+
+            <div ref="paramMenuRef" class="relative bar-param-wrap">
+              <button
+                type="button"
+                class="param-trigger"
+                :aria-expanded="paramOpen"
+                @click.stop="paramOpen = !paramOpen"
+              >
+                <span>{{ paramSummary }}</span>
+                <Icon name="chevron" :size="13" class="param-chev" :class="{ open: paramOpen }" />
+              </button>
+
+              <transition name="pop">
+                <div v-if="paramOpen" class="param-popover" @click.stop>
+                  <div v-if="availableRatios.length" class="pp-group">
+                    <div class="pp-label">比例</div>
+                    <div class="pp-opts">
+                      <button
+                        v-for="r in availableRatios"
+                        :key="r"
+                        type="button"
+                        class="pp-opt"
+                        :class="{ on: selectedRatio === r }"
+                        @click="selectedRatio = r"
+                      >{{ r }}</button>
+                    </div>
+                  </div>
+                  <div v-if="availableQualities.length" class="pp-group">
+                    <div class="pp-label">{{ heroMode === 'video' ? '分辨率' : '画质' }}</div>
+                    <div class="pp-opts">
+                      <button
+                        v-for="q in availableQualities"
+                        :key="q"
+                        type="button"
+                        class="pp-opt"
+                        :class="{ on: selectedQuality === q }"
+                        @click="selectedQuality = q"
+                      >{{ q }}</button>
+                    </div>
+                  </div>
+                </div>
+              </transition>
+            </div>
+
+            <span class="bar-spacer"></span>
+
+            <button type="button" class="gen-btn" @click="go" aria-label="生成">
+              <span>生成</span>
+              <Icon name="arrow" :size="14" class="gen-arrow" />
+            </button>
           </div>
+        </div>
+
+        <!-- 3 条极简分隔线灵感列表 -->
+        <div class="h3-tips">
+          <button
+            v-for="tip in heroPromptRows"
+            :key="tip"
+            type="button"
+            class="h3-tip-row"
+            @click="prompt = tip; go()"
+          >
+            <span class="ell">{{ tip }}</span>
+            <Icon name="arrow" :size="13" class="h3-tip-ic" />
+          </button>
         </div>
       </div>
 
-      <!-- v3 五列错落全幅画廊舞台 -->
-      <div v-if="heroSlots.length" class="stage-wrap">
-        <div class="hero-stage">
+      <!-- 右侧：1 大主画 + 3 小叠放杂志网格 -->
+      <div v-if="heroSlots.length" class="h3-right">
+        <figure
+          class="h3-main-pic"
+          :class="{ ph: heroSlots[0]?.ph }"
+          role="button"
+          tabindex="0"
+          @click="heroSlots[0] && !heroSlots[0].ph && goStudio(heroSlots[0].prompt)"
+          @keydown.enter="heroSlots[0] && !heroSlots[0].ph && goStudio(heroSlots[0].prompt)"
+        >
+          <img v-if="heroSlots[0] && !heroSlots[0].ph" :src="imgSrc(heroSlots[0].image)" :alt="heroSlots[0].title" />
+          <figcaption v-if="heroSlots[0] && !heroSlots[0].ph" class="h3-cap h3-cap--lg">
+            <strong>{{ heroSlots[0].title || '精选作品' }}<span v-if="heroSlots[0].prompt"> · {{ heroSlots[0].prompt }}</span></strong>
+            <span class="h3-cap-go">创作 <Icon name="arrow" :size="12" /></span>
+          </figcaption>
+        </figure>
+
+        <div class="h3-side-pics">
           <figure
-            v-for="(a, i) in heroSlots"
+            v-for="a in heroSlots.slice(1, 4)"
             :key="a.id"
-            class="stage-card"
-            :class="[a.ph ? 'ph' : '', i % 2 === 1 ? 'tall' : 'offset']"
+            class="h3-side-pic"
+            :class="{ ph: a.ph }"
             role="button"
             tabindex="0"
             :title="a.prompt ? `用「${a.title}」的提示词去创作` : a.title"
@@ -149,19 +159,11 @@
             @keydown.enter="!a.ph && goStudio(a.prompt)"
           >
             <img v-if="!a.ph" :src="imgSrc(a.image)" :alt="a.title" />
-            <figcaption class="stage-cap">
-              <span class="stage-title">{{ a.title || '灵感作品' }}</span>
-              <span class="stage-use">创作 <Icon name="arrow" :size="11" /></span>
+            <figcaption v-if="!a.ph" class="h3-cap">
+              <span class="ell">{{ a.title || '灵感作品' }}</span>
+              <Icon name="arrow" :size="11" class="h3-cap-arrow" />
             </figcaption>
           </figure>
-        </div>
-
-        <div class="stage-stats">
-          <div class="hstat"><strong>{{ modelsLoaded ? onlineModels.length : '—' }}</strong><span>在线模型</span></div>
-          <div class="hstat"><strong>{{ imageQualities.length || 3 }}</strong><span>图像档位</span></div>
-          <div class="hstat"><strong>{{ maxRefImages || 6 }}</strong><span>参考素材上限</span></div>
-          <div class="hstat"><strong>/v1</strong><span>开放 API</span></div>
-          <div class="hstat"><strong>0 风险</strong><span>失败自动退款</span></div>
         </div>
       </div>
     </section>
@@ -191,7 +193,9 @@
                 <p>{{ imageModels.length || 3 }} 个图像模型 · 多档位与画幅自由组合</p>
               </div>
             </div>
-            <router-link :to="{ path: '/user', query: { ratio: previewRatio, resolution: previewQuality } }" class="bgo" aria-label="去画图像"><Icon name="arrow" :size="15" /></router-link>
+            <router-link :to="{ path: '/user', query: { ratio: previewRatio, resolution: previewQuality } }" class="bgo" aria-label="去画图像">
+              <Icon name="arrow" :size="15" />
+            </router-link>
           </div>
           <div class="widget w-ratio">
             <div class="ratio-shapes">
@@ -278,7 +282,7 @@
           </div>
         </div>
 
-        <!-- 开放 API：深墨紫代码卡 -->
+        <!-- 开放 API：极黑代码卡 -->
         <div class="bcard bcard--dark">
           <div class="bcard-top">
             <div class="bhead">
@@ -293,7 +297,7 @@
           <div class="codebox">
             <div class="codebar">
               <span class="method">POST</span>
-              <span class="endpoint">/v1/images/generations</span>
+              <span class="endpoint">/v1/generate</span>
             </div>
             <pre class="codebody"><code><span class="p">{</span> <span class="k">"model"</span><span class="p">:</span> <span class="s">"gemini-3-pro"</span><span class="p">,</span> <span class="k">"size"</span><span class="p">:</span> <span class="s">"2K"</span> <span class="p">}</span></code></pre>
           </div>
@@ -336,7 +340,7 @@
           </div>
         </figure>
         <router-link to="/user" class="work-cta" :class="workCtaClass">
-          <span class="work-cta-ic"><Icon name="spark" :size="22" /></span>
+          <span class="work-cta-ic"><Icon name="spark" :size="20" /></span>
           <span class="work-cta-txt">
             <strong>创作你的第一张</strong>
             <small>从一句提示词开始你的下一张作品</small>
@@ -349,7 +353,6 @@
 
     <!-- CTA -->
     <section class="cta reveal">
-      <div class="cta-bg" aria-hidden="true"></div>
       <h2>准备好开始创作了吗？</h2>
       <p>注册账号，即刻体验 AI 图像、视频与文字创作</p>
       <router-link to="/user" class="cta-btn">
@@ -394,7 +397,7 @@
         </div>
         <div class="f-bottom">
           <span>© {{ new Date().getFullYear() }} {{ site.title }} · 保留所有权利</span>
-          <span class="f-slogan">让想象即刻成画</span>
+          <span class="f-slogan">想到，就看到。</span>
         </div>
       </div>
     </footer>
@@ -427,7 +430,6 @@ const textModels = computed(() => onlineModels.value.filter(m => m.type === 'tex
 const imageQualities = computed(() => [...new Set(imageModels.value.flatMap(m => sellableQualities(m)))])
 const maxRefImages = computed(() => Math.max(0, ...imageModels.value.map(m => Number(m.max_reference_images || 0))))
 
-// v3 PromptBox controls
 const heroMode = ref('image')
 const selectedModelId = ref('')
 const selectedRatio = ref('1:1')
@@ -476,7 +478,6 @@ function setHeroMode(m) {
   syncModelDefaults()
 }
 
-// Interactive preview state in Bento card 1 & 2
 const previewRatio = ref('1:1')
 const previewQuality = ref('2K')
 const previewSecs = ref(10)
@@ -486,11 +487,10 @@ watch(imageQualities, (qs) => {
   }
 }, { immediate: true })
 
-// 展示位：Hero 舞台固定 5 列错落展示（hero → work → 内置兜底补足 5 张）
 const carouselItems = ref([])
 const carouselLoading = ref(true)
-const PH_SLOTS = Array.from({ length: 5 }, (_, i) => ({ id: 'ph-' + (i + 1), ph: true }))
-const heroSlots = computed(() => (carouselLoading.value && !carouselItems.value.length) ? PH_SLOTS : carouselItems.value.slice(0, 5))
+const PH_SLOTS = Array.from({ length: 4 }, (_, i) => ({ id: 'ph-' + (i + 1), ph: true }))
+const heroSlots = computed(() => (carouselLoading.value && !carouselItems.value.length) ? PH_SLOTS : carouselItems.value.slice(0, 4))
 const inspireItems = ref([])
 const workCtaClass = computed(() => {
   const n = inspireItems.value.length
@@ -502,12 +502,26 @@ const workCtaClass = computed(() => {
   return 'work-cta--span1'
 })
 
+const DEFAULT_TIPS = [
+  '元宵灯会的古镇长街，雨后石板路映着红灯笼',
+  '工笔松鹤图，绢本设色，留白',
+  '穿宇航服的小猫趴在舷窗边看地球',
+]
+const heroPromptRows = computed(() => {
+  const fromHero = carouselItems.value.map(i => (i.prompt || '').trim()).filter(Boolean)
+  const list = []
+  for (const t of [...fromHero, ...DEFAULT_TIPS]) {
+    if (!list.includes(t)) list.push(t)
+    if (list.length >= 3) break
+  }
+  return list
+})
+
 const FALLBACK_HERO = [
-  { id: 'fb-h1', title: '熔金落日', prompt: '熔金色落日余晖，湖面微光', image: '/showcase/hero-3.svg' },
-  { id: 'fb-h2', title: '霓虹都市', prompt: '雨夜霓虹街道，赛博朋克光影', image: '/showcase/hero-1.svg' },
-  { id: 'fb-h3', title: '深海蓝调', prompt: '深海蓝调梦境，光斑浮动', image: '/showcase/hero-2.svg' },
-  { id: 'fb-h4', title: '翡翠星野', prompt: '翡翠色星野与极光', image: '/showcase/hero-4.svg' },
-  { id: 'fb-h5', title: '水墨远山', prompt: '东方水墨远山，云雾缭绕，极简意境', image: '/showcase/work-1.svg' },
+  { id: 'fb-h1', title: '松鹤图', prompt: '工笔松鹤图，绢本设色，留白', image: '/showcase/hero-1.svg' },
+  { id: 'fb-h2', title: '宇航小猫', prompt: '穿宇航服的小猫趴在舷窗边看地球', image: '/showcase/hero-2.svg' },
+  { id: 'fb-h3', title: '熔金落日', prompt: '熔金色落日余晖，湖面微光', image: '/showcase/hero-3.svg' },
+  { id: 'fb-h4', title: '翡翠竹林', prompt: '雨中翠竹小径，水墨意境', image: '/showcase/hero-4.svg' },
 ]
 const FALLBACK_WORKS = [1, 2, 3, 4, 5, 6, 7].map(i => ({
   id: 'fb-w' + i, title: '灵感作品 ' + i, prompt: '', image: `/showcase/work-${i}.svg`,
@@ -535,10 +549,10 @@ onMounted(async () => {
     const pool = [...(data.hero || []), ...(data.work || [])].filter(i => i.image)
     const filled = [...pool]
     for (const fb of FALLBACK_HERO) {
-      if (filled.length >= 5) break
+      if (filled.length >= 4) break
       if (!filled.some(x => x.image === fb.image)) filled.push(fb)
     }
-    carouselItems.value = filled.slice(0, 5)
+    carouselItems.value = filled.slice(0, 4)
     inspireItems.value = (data.work || []).length ? data.work : FALLBACK_WORKS
     carouselLoading.value = false
   } catch {
@@ -562,7 +576,6 @@ onMounted(async () => {
     }
   }, { threshold: 0.05 })
   document.querySelectorAll('.home .reveal').forEach(el => revealObs.observe(el))
-  // Safety fallback so scrolled sections never stay hidden in edge environments
   revealFallbackTimer = setTimeout(() => {
     document.querySelectorAll('.home .reveal').forEach(el => el.classList.add('in'))
   }, 1600)
@@ -603,8 +616,6 @@ function onPromptKeydown(e) {
   }
 }
 
-const tips = ['雨夜东京小巷', '雪山极光', '和服少女', '水墨神龙', '深海幻境']
-
 function imgSrc(image) {
   if (!image) return ''
   if (/^https?:\/\//i.test(image)) return image
@@ -623,65 +634,53 @@ async function copyQqGroup() {
 
 <style scoped>
 .home {
-  --v3-bg: #f7f7f9;
-  --v3-card: #ffffff;
-  --v3-soft: #f3f3f5;
-  --v3-line: #e9e8ee;
-  --v3-fg: #14131a;
-  --v3-fg2: #57555f;
-  --v3-fg3: #918f9a;
-  --v3-p: #7c3aed;
-  --v3-pd: #6d28d9;
-  --v3-grad: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
-  --v3-tint: rgba(124, 58, 237, 0.09);
-  --v3-ok: #15803d;
-  --v3-okb: rgba(34, 197, 94, 0.12);
-  background: var(--v3-bg);
-  color: var(--v3-fg);
+  --v5-bg: #f6f6f6;
+  --v5-card: #ffffff;
+  --v5-soft: #f1f1f2;
+  --v5-line: #e7e7e9;
+  --v5-fg: #111113;
+  --v5-fg2: #4f4f55;
+  --v5-fg3: #8d8d94;
+  --v5-p: #111113;
+  --v5-tint: rgba(0, 0, 0, 0.065);
+  --v5-ok: #15803d;
+  --v5-okb: rgba(34, 197, 94, 0.12);
+  background: var(--v5-bg);
+  color: var(--v5-fg);
   overflow-x: hidden;
 }
 
-/* ================= HERO ================= */
-.hero {
-  position: relative;
-  padding: 48px 24px 24px;
-}
-.hero-bg {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 760px;
-  pointer-events: none;
-  background:
-    radial-gradient(48% 42% at 50% 8%, rgba(139, 92, 246, 0.13), transparent 72%),
-    radial-gradient(30% 30% at 15% 28%, rgba(124, 58, 237, 0.055), transparent 75%),
-    radial-gradient(30% 30% at 86% 26%, rgba(124, 58, 237, 0.055), transparent 75%);
-}
-.hero-inner {
-  position: relative;
-  z-index: 2;
-  width: min(920px, 100%);
-  margin: 0 auto;
-  text-align: center;
+/* ================= H3 杂志排版首屏 ================= */
+.h3-hero {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: stretch;
+  min-height: 100vh;
+  max-height: 980px;
 }
 
-.status-pill {
+.h3-left {
+  width: 540px;
+  flex: none;
+  padding: 28px 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.h3-status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
-  padding: 0 13px;
+  width: fit-content;
+  height: 26px;
+  padding: 0 11px;
   border-radius: 999px;
-  background: var(--v3-okb);
-  color: var(--v3-ok);
-  font-size: 12px;
+  background: var(--v5-okb);
+  color: var(--v5-ok);
+  font-size: 11.5px;
   font-weight: 700;
-  text-decoration: none;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  margin-bottom: 18px;
 }
-.status-pill:hover { filter: brightness(0.96); transform: translateY(-1px); }
 .status-dot {
   width: 7px;
   height: 7px;
@@ -690,49 +689,38 @@ async function copyQqGroup() {
   box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
 }
 
-.hero-title {
-  margin: 16px 0 0;
-  font-size: clamp(38px, 4.8vw, 56px);
+.h3-slogan {
+  margin: 0;
+  font-size: clamp(50px, 5vw, 74px);
   font-weight: 900;
-  line-height: 1.14;
-  letter-spacing: -0.025em;
-  color: var(--v3-fg);
-}
-.hero-accent {
-  background: var(--v3-grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.hero-sub {
-  margin: 8px auto 0;
-  font-size: 15.5px;
-  color: var(--v3-fg2);
-  max-width: 620px;
-  text-wrap: balance;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  color: var(--v5-fg);
 }
 
-/* ================= v3 PromptBox ================= */
-.composer-wrap {
-  width: min(760px, 100%);
-  margin: 22px auto 0;
+.h3-sub {
+  margin: 16px 0 28px;
+  font-size: 15.5px;
+  color: var(--v5-fg2);
+  line-height: 1.6;
 }
-.prompt-box {
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
+
+/* PromptBox */
+.pbox {
+  background: var(--v5-card);
+  border: 1px solid var(--v5-line);
   border-radius: 18px;
   padding: 14px 14px 12px;
-  box-shadow: 0 20px 44px -28px rgba(60, 20, 140, 0.45), 0 2px 6px rgba(20, 19, 26, 0.03);
+  box-shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(17, 17, 19, 0.03);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
-  text-align: left;
 }
-.prompt-box.focused {
-  border-color: var(--v3-p);
-  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.11), 0 24px 52px -26px rgba(60, 20, 140, 0.5);
+.pbox.focused {
+  border-color: var(--v5-p);
+  box-shadow: 0 0 0 3.5px rgba(17, 17, 19, 0.09), 0 24px 52px -26px rgba(0, 0, 0, 0.28);
 }
-.prompt-input {
+.pbox-input {
   width: 100%;
-  min-height: 58px;
+  min-height: 66px;
   padding: 4px 6px;
   border: 0;
   outline: none;
@@ -741,30 +729,30 @@ async function copyQqGroup() {
   font-family: inherit;
   font-size: 15px;
   line-height: 1.55;
-  color: var(--v3-fg);
+  color: var(--v5-fg);
 }
-.prompt-input::placeholder { color: var(--v3-fg3); }
+.pbox-input::placeholder { color: var(--v5-fg3); }
 
-.prompt-bar {
+.pbox-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
   padding-top: 10px;
-  border-top: 1px solid #f2f1f6;
+  border-top: 1px solid var(--v5-line);
   flex-wrap: wrap;
 }
-.v3-seg {
+.v5-seg {
   display: inline-flex;
   padding: 3px;
   border-radius: 11px;
-  background: var(--v3-soft);
+  background: var(--v5-soft);
   gap: 2px;
   flex-shrink: 0;
 }
-.v3-seg-btn {
+.v5-seg-btn {
   height: 30px;
-  padding: 0 12px;
+  padding: 0 11px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -774,65 +762,65 @@ async function copyQqGroup() {
   gap: 5px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--v3-fg3);
+  color: var(--v5-fg3);
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.v3-seg-btn:hover { color: var(--v3-fg2); }
-.v3-seg-btn.on {
-  background: var(--v3-card);
-  color: var(--v3-fg);
+.v5-seg-btn:hover { color: var(--v5-fg2); }
+.v5-seg-btn.on {
+  background: var(--v5-card);
+  color: var(--v5-fg);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
 .bar-select {
-  min-width: 142px;
-  max-width: 210px;
+  min-width: 128px;
+  max-width: 184px;
 }
 .bar-select :deep(.field) {
   height: 36px !important;
   border-radius: 10px !important;
-  border-color: var(--v3-line) !important;
+  border-color: var(--v5-line) !important;
   font-size: 12.5px !important;
   font-weight: 600;
-  color: var(--v3-fg);
+  color: var(--v5-fg);
 }
 
 .param-trigger {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 11px;
   border-radius: 10px;
-  border: 1px solid var(--v3-line);
-  background: var(--v3-card);
-  color: var(--v3-fg);
+  border: 1px solid var(--v5-line);
+  background: var(--v5-card);
+  color: var(--v5-fg);
   font-size: 12.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease;
 }
-.param-trigger:hover { border-color: rgba(124, 58, 237, 0.4); }
-.param-chev { color: var(--v3-fg3); transition: transform 0.18s ease; }
-.param-chev.open { transform: rotate(180deg); color: var(--v3-p); }
+.param-trigger:hover { border-color: rgba(17, 17, 19, 0.35); }
+.param-chev { color: var(--v5-fg3); transition: transform 0.18s ease; }
+.param-chev.open { transform: rotate(180deg); color: var(--v5-p); }
 
 .param-popover {
   position: absolute;
   left: 0;
   top: calc(100% + 8px);
   z-index: 30;
-  width: 256px;
+  width: 252px;
   padding: 12px;
   border-radius: 16px;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
-  box-shadow: 0 20px 44px -16px rgba(20, 10, 50, 0.25);
+  background: var(--v5-card);
+  border: 1px solid var(--v5-line);
+  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.22);
 }
-.pp-group + .pp-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f2f1f6; }
-.pp-label { font-size: 11px; font-weight: 700; color: var(--v3-fg3); margin-bottom: 6px; }
+.pp-group + .pp-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--v5-line); }
+.pp-label { font-size: 11px; font-weight: 700; color: var(--v5-fg3); margin-bottom: 6px; }
 .pp-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .pp-opt {
   min-width: 44px;
@@ -840,18 +828,18 @@ async function copyQqGroup() {
   padding: 0 10px;
   border: 0;
   border-radius: 8px;
-  background: var(--v3-soft);
-  color: var(--v3-fg2);
+  background: var(--v5-soft);
+  color: var(--v5-fg2);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
-.pp-opt:hover { color: var(--v3-fg); }
+.pp-opt:hover { color: var(--v5-fg); }
 .pp-opt.on {
-  background: var(--v3-tint);
-  color: var(--v3-pd);
-  box-shadow: inset 0 0 0 1.5px var(--v3-p);
+  background: var(--v5-tint);
+  color: var(--v5-fg);
+  box-shadow: inset 0 0 0 1.5px var(--v5-p);
 }
 
 .bar-spacer { flex: 1; min-width: 4px; }
@@ -865,92 +853,112 @@ async function copyQqGroup() {
   padding: 0 16px;
   border: 0;
   border-radius: 10px;
-  background: var(--v3-grad);
+  background: var(--v5-p);
   color: #fff;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 8px 16px -10px rgba(124, 58, 237, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: 0 8px 16px -10px rgba(0, 0, 0, 0.35);
+  transition: transform 0.14s ease, background 0.14s ease;
 }
-.gen-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow: 0 12px 22px -10px rgba(124, 58, 237, 0.9);
-}
+.gen-btn:hover { background: #27272a; transform: translateY(-1px); }
 .gen-btn:active { transform: translateY(0) scale(0.98); }
 .gen-arrow { transform: rotate(-90deg); }
 
-/* 灵感胶囊 */
-.ideas {
-  margin-top: 14px;
+/* 3 条灵感提示词列表 */
+.h3-tips {
+  margin-top: 26px;
+  display: flex;
+  flex-direction: column;
+}
+.h3-tip-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.idea-pill {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 99px;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--v3-fg2);
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  border: 0;
+  border-top: 1px solid var(--v5-line);
+  background: transparent;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--v5-fg2);
+  text-align: left;
   cursor: pointer;
-  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  transition: color 0.14s ease, padding-left 0.14s ease;
 }
-.idea-pill:hover {
-  color: var(--v3-pd);
-  background: #f5f3ff;
-  border-color: rgba(124, 58, 237, 0.35);
+.h3-tip-row:hover {
+  color: var(--v5-fg);
+  padding-left: 8px;
 }
+.h3-tip-ic {
+  flex-shrink: 0;
+  color: var(--v5-fg3);
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+.h3-tip-row:hover .h3-tip-ic {
+  color: var(--v5-fg);
+  transform: translateX(3px);
+}
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ================= 五列错落全幅舞台 ================= */
-.stage-wrap {
-  position: relative;
-  z-index: 1;
-  width: min(1200px, calc(100% - 48px));
-  margin: 30px auto 0;
+/* 右侧 1 大 + 3 小画廊网格 */
+.h3-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
+  padding: 14px 14px 14px 0;
+  align-items: stretch;
 }
-.hero-stage {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-  align-items: start;
-}
-.stage-card {
-  position: relative;
+.h3-main-pic {
+  flex: 1.7;
+  min-width: 0;
   margin: 0;
-  border-radius: 14px;
+  border-radius: 18px;
   overflow: hidden;
-  background: linear-gradient(135deg, #ede9fe, #f5f3ff);
-  box-shadow: 0 16px 36px -22px rgba(20, 10, 50, 0.35);
+  position: relative;
+  background: var(--v5-soft);
   cursor: pointer;
-  outline: none;
-  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease;
 }
-.stage-card.offset { height: 228px; margin-top: 26px; }
-.stage-card.tall { height: 260px; margin-top: 0; }
-.stage-card:hover,
-.stage-card:focus-visible {
-  transform: translateY(-6px);
-  box-shadow: 0 24px 48px -20px rgba(124, 58, 237, 0.42);
+.h3-side-pics {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
-.stage-card img {
+.h3-side-pic {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  background: var(--v5-soft);
+  cursor: pointer;
+}
+.h3-main-pic img,
+.h3-side-pic img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.4s ease;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.stage-card:hover img { transform: scale(1.05); }
-.stage-card.ph { animation: shimmer 1.5s ease infinite; }
+.h3-main-pic:hover img,
+.h3-side-pic:hover img {
+  transform: scale(1.03);
+}
+.h3-main-pic.ph,
+.h3-side-pic.ph {
+  animation: shimmer 1.5s ease infinite;
+}
 @keyframes shimmer { 50% { opacity: 0.65; } }
-.stage-cap {
+
+.h3-cap {
   position: absolute;
   left: 0;
   right: 0;
@@ -958,59 +966,48 @@ async function copyQqGroup() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 32px 12px 10px;
-  background: linear-gradient(transparent, rgba(16, 12, 28, 0.76));
+  gap: 10px;
+  padding: 36px 14px 12px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
   color: #fff;
-}
-.stage-title {
   font-size: 12.5px;
+  font-weight: 600;
+}
+.h3-cap--lg {
+  padding: 56px 22px 18px;
+  font-size: 14px;
+}
+.h3-cap--lg strong {
   font-weight: 700;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.stage-use {
+.h3-cap--lg strong span { font-weight: 500; opacity: 0.85; }
+.h3-cap-go {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #ddd6fe;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
   opacity: 0;
   transform: translateX(-4px);
   transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.h3-main-pic:hover .h3-cap-go { opacity: 1; transform: translateX(0); }
+.h3-cap-arrow {
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
   flex-shrink: 0;
 }
-.stage-card:hover .stage-use,
-.stage-card:focus-visible .stage-use { opacity: 1; transform: translateX(0); }
-
-/* 细线指标带 */
-.stage-stats {
-  margin-top: 28px;
-  padding: 15px 8px;
-  border-radius: 16px;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.hstat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 4px 12px;
-  border-right: 1px solid var(--v3-line);
-}
-.hstat:last-child { border-right: 0; }
-.hstat strong { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--v3-fg); font-variant-numeric: tabular-nums; }
-.hstat span { font-size: 12px; font-weight: 600; color: var(--v3-fg3); }
+.h3-side-pic:hover .h3-cap-arrow { opacity: 1; transform: translateX(0); }
 
 /* ================= 通用 SECTION ================= */
 .section-head {
-  width: min(1200px, calc(100% - 48px));
-  margin: 0 auto 26px;
+  width: min(1240px, calc(100% - 48px));
+  margin: 0 auto 24px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -1020,20 +1017,20 @@ async function copyQqGroup() {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: var(--v3-p);
+  color: var(--v5-fg3);
 }
-.eyebrow::before { content: ''; width: 18px; height: 2px; border-radius: 2px; background: var(--v3-p); }
+.eyebrow::before { content: ''; width: 18px; height: 2px; border-radius: 2px; background: var(--v5-fg); }
 .section-head h2 {
-  margin: 10px 0 0;
-  font-size: 30px;
+  margin: 8px 0 0;
+  font-size: 28px;
   font-weight: 850;
   letter-spacing: -0.03em;
-  color: var(--v3-fg);
+  color: var(--v5-fg);
 }
-.sec-sub { margin: 8px 0 0; font-size: 14px; color: var(--v3-fg2); }
+.sec-sub { margin: 6px 0 0; font-size: 14px; color: var(--v5-fg2); }
 .more {
   display: inline-flex;
   align-items: center;
@@ -1041,32 +1038,32 @@ async function copyQqGroup() {
   height: 36px;
   padding: 0 14px;
   border-radius: 10px;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
-  color: var(--v3-pd);
+  background: var(--v5-card);
+  border: 1px solid var(--v5-line);
+  color: var(--v5-fg);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
-.more:hover { background: #f5f3ff; border-color: rgba(124, 58, 237, 0.32); }
+.more:hover { background: var(--v5-soft); border-color: rgba(17, 17, 19, 0.25); }
 
 /* ================= BENTO 能力矩阵 ================= */
-.features { padding: 76px 0 16px; }
+.features { padding: 72px 0 16px; }
 .bento {
-  width: min(1200px, calc(100% - 48px));
+  width: min(1240px, calc(100% - 48px));
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 .bcard {
   position: relative;
   padding: 24px;
   border-radius: 18px;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
-  box-shadow: 0 2px 6px rgba(20, 19, 26, 0.02), 0 16px 36px -28px rgba(76, 29, 149, 0.16);
+  background: var(--v5-card);
+  border: 1px solid var(--v5-line);
+  box-shadow: 0 2px 6px rgba(17, 17, 19, 0.02), 0 12px 28px -24px rgba(17, 17, 19, 0.12);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1076,8 +1073,8 @@ async function copyQqGroup() {
 }
 .bcard:hover {
   transform: translateY(-2px);
-  border-color: rgba(124, 58, 237, 0.22);
-  box-shadow: 0 8px 20px rgba(20, 19, 26, 0.04), 0 24px 48px -26px rgba(124, 58, 237, 0.22);
+  border-color: rgba(17, 17, 19, 0.22);
+  box-shadow: 0 14px 36px -24px rgba(17, 17, 19, 0.2);
 }
 .bcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .bhead { display: flex; align-items: center; gap: 14px; }
@@ -1085,33 +1082,32 @@ async function copyQqGroup() {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--v3-grad);
+  background: var(--v5-p);
   color: #fff;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 10px 20px -8px rgba(124, 58, 237, 0.6);
 }
-.bhead h3 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: var(--v3-fg); }
-.bhead p { margin: 4px 0 0; font-size: 13px; color: var(--v3-fg2); line-height: 1.5; }
+.bhead h3 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: var(--v5-fg); }
+.bhead p { margin: 4px 0 0; font-size: 13px; color: var(--v5-fg2); line-height: 1.5; }
 .bgo {
   width: 34px;
   height: 34px;
   border-radius: 10px;
   display: grid;
   place-items: center;
-  color: var(--v3-pd);
-  background: var(--v3-tint);
+  color: var(--v5-fg);
+  background: var(--v5-soft);
   text-decoration: none;
   flex-shrink: 0;
   transition: background 0.14s ease, color 0.14s ease;
 }
-.bgo:hover { background: var(--v3-p); color: #fff; }
+.bgo:hover { background: var(--v5-p); color: #fff; }
 
 .widget {
   border-radius: 14px;
-  background: var(--v3-bg);
-  border: 1px solid var(--v3-line);
+  background: var(--v5-bg);
+  border: 1px solid var(--v5-line);
   padding: 18px;
   min-height: 132px;
   display: flex;
@@ -1128,22 +1124,22 @@ async function copyQqGroup() {
   height: 76px;
   padding: 8px 9px 6px;
   border-radius: 11px;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
+  background: var(--v5-card);
+  border: 1px solid var(--v5-line);
   min-width: 52px;
   font-size: 11px;
   font-weight: 700;
-  color: var(--v3-fg2);
+  color: var(--v5-fg2);
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
-.rs .box { display: block; border: 2px solid #a1a1aa; border-radius: 3px; background: var(--v3-soft); }
+.rs .box { display: block; border: 2px solid #a1a1aa; border-radius: 3px; background: var(--v5-soft); }
 .rs .b11 { width: 26px; height: 26px; }
 .rs .b169 { width: 34px; height: 20px; }
 .rs .b916 { width: 17px; height: 28px; }
 .rs .b43 { width: 30px; height: 23px; }
-.rs.on { background: var(--v3-tint); border-color: var(--v3-p); color: var(--v3-pd); }
-.rs.on .box { border-color: var(--v3-p); background: #ede9fe; }
+.rs.on { background: var(--v5-tint); border-color: var(--v5-p); color: var(--v5-fg); }
+.rs.on .box { border-color: var(--v5-p); background: #e4e4e7; }
 
 .qual-pills { display: flex; flex-direction: column; gap: 7px; }
 .qual-pills button {
@@ -1154,98 +1150,94 @@ async function copyQqGroup() {
   height: 30px;
   padding: 0 14px;
   border-radius: 9px;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
+  background: var(--v5-card);
+  border: 1px solid var(--v5-line);
   font-size: 12px;
   font-weight: 700;
-  color: var(--v3-fg2);
+  color: var(--v5-fg2);
   cursor: pointer;
   transition: all 0.14s ease;
 }
 .qual-pills button.on {
-  background: var(--v3-grad);
-  border-color: transparent;
+  background: var(--v5-p);
+  border-color: var(--v5-p);
   color: #fff;
-  box-shadow: 0 6px 14px -4px rgba(124, 58, 237, 0.55);
 }
 
 .w-time { flex-direction: column; align-items: stretch; justify-content: center; gap: 16px; }
 .time-row { display: flex; align-items: center; gap: 14px; }
 .t-play {
   width: 32px; height: 32px; border-radius: 999px;
-  background: #ede9fe; color: var(--v3-pd);
+  background: #e4e4e7; color: var(--v5-fg);
   display: grid; place-items: center; flex-shrink: 0;
 }
-.t-track { position: relative; flex: 1; height: 6px; border-radius: 999px; background: #e6e3ef; }
-.t-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; border-radius: 999px; background: var(--v3-p); transition: width 0.2s ease; }
+.t-track { position: relative; flex: 1; height: 6px; border-radius: 999px; background: #e4e4e7; }
+.t-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; border-radius: 999px; background: var(--v5-p); transition: width 0.2s ease; }
 .t-head {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 18px; height: 18px; border-radius: 50%;
-  background: #fff; border: 4px solid var(--v3-p);
-  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.4);
+  background: #fff; border: 4px solid var(--v5-p);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   transition: left 0.2s ease;
 }
 .t-val {
-  font-size: 12px; font-weight: 800; color: var(--v3-pd);
-  background: var(--v3-tint); padding: 3px 9px; border-radius: 7px; font-variant-numeric: tabular-nums;
+  font-size: 12px; font-weight: 800; color: var(--v5-fg);
+  background: var(--v5-tint); padding: 3px 9px; border-radius: 7px; font-variant-numeric: tabular-nums;
 }
 .t-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.t-range { font-size: 11.5px; font-weight: 600; color: var(--v3-fg3); }
+.t-range { font-size: 11.5px; font-weight: 600; color: var(--v5-fg3); }
 .t-chips { display: flex; gap: 6px; }
 .t-chips button {
-  font-size: 11px; font-weight: 700; color: var(--v3-fg2);
-  background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 7px; padding: 3px 10px;
+  font-size: 11px; font-weight: 700; color: var(--v5-fg2);
+  background: var(--v5-card); border: 1px solid var(--v5-line); border-radius: 7px; padding: 3px 10px;
   cursor: pointer; transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
 }
-.t-chips button:hover { color: var(--v3-fg); border-color: rgba(124, 58, 237, 0.3); }
-.t-chips button.on { color: var(--v3-pd); background: var(--v3-tint); border-color: rgba(124, 58, 237, 0.35); }
+.t-chips button:hover { color: var(--v5-fg); border-color: rgba(17, 17, 19, 0.3); }
+.t-chips button.on { color: #fff; background: var(--v5-p); border-color: var(--v5-p); }
 
 .w-flow { justify-content: center; gap: 22px; }
 .wf-stack { position: relative; width: 84px; height: 76px; flex-shrink: 0; }
 .wf-thumb {
   position: absolute; width: 52px; height: 52px; border-radius: 13px;
-  border: 3px solid #fff; box-shadow: 0 6px 16px -6px rgba(20, 19, 26, 0.22);
+  border: 3px solid #fff; box-shadow: 0 6px 16px -6px rgba(17, 17, 19, 0.22);
 }
-.wf-thumb.t1 { left: 0; top: 16px; background: linear-gradient(135deg, #e9d5ff, #c4b5fd); transform: rotate(-10deg); }
-.wf-thumb.t2 { left: 20px; top: 6px; background: linear-gradient(135deg, #ddd6fe, #a78bfa); transform: rotate(4deg); }
+.wf-thumb.t1 { left: 0; top: 16px; background: linear-gradient(135deg, #e4e4e7, #d4d4d8); transform: rotate(-10deg); }
+.wf-thumb.t2 { left: 20px; top: 6px; background: linear-gradient(135deg, #d4d4d8, #a1a1aa); transform: rotate(4deg); }
 .wf-thumb.t3 {
-  left: 38px; top: 22px; background: #fff; border: 1.5px dashed #a78bfa;
-  color: var(--v3-p); font-size: 18px; font-weight: 700; display: grid; place-items: center;
+  left: 38px; top: 22px; background: #fff; border: 1.5px dashed #71717a;
+  color: var(--v5-p); font-size: 18px; font-weight: 700; display: grid; place-items: center;
 }
 .wf-line { display: flex; align-items: center; width: 52px; }
-.wf-line span { position: relative; width: 100%; height: 2px; background: linear-gradient(90deg, #c4b5fd, var(--v3-p)); }
+.wf-line span { position: relative; width: 100%; height: 2px; background: linear-gradient(90deg, #a1a1aa, var(--v5-p)); }
 .wf-line span::after {
   content: ''; position: absolute; right: 0; top: 50%; width: 8px; height: 8px;
-  border-top: 2px solid var(--v3-p); border-right: 2px solid var(--v3-p); transform: translateY(-50%) rotate(45deg);
+  border-top: 2px solid var(--v5-p); border-right: 2px solid var(--v5-p); transform: translateY(-50%) rotate(45deg);
 }
-.wf-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--v3-pd); }
+.wf-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--v5-fg); }
 .wf-main {
   width: 76px; height: 76px; border-radius: 16px;
-  background: linear-gradient(135deg, #f5f3ff, #ede9fe);
-  border: 1.5px solid rgba(124, 58, 237, 0.35);
+  background: #ffffff;
+  border: 1.5px solid var(--v5-p);
 }
 
 .bcard--dark {
-  background:
-    radial-gradient(110% 90% at 100% 0%, rgba(139, 92, 246, 0.25), transparent 65%),
-    linear-gradient(145deg, #1b1429 0%, #130e1d 100%);
-  border-color: rgba(139, 92, 246, 0.22);
-  box-shadow: 0 24px 52px -26px rgba(27, 20, 41, 0.6);
+  background: #111113;
+  border-color: #27272a;
+  box-shadow: 0 24px 52px -26px rgba(0, 0, 0, 0.45);
 }
 .bcard--dark h3 { color: #fff; }
 .bcard--dark .bhead p { color: rgba(255, 255, 255, 0.62); }
 .f-icon--glass {
-  background: rgba(139, 92, 246, 0.22);
-  border: 1px solid rgba(167, 139, 250, 0.3);
-  color: #e9d5ff;
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
 }
-.bgo--dark { background: rgba(255, 255, 255, 0.08); color: #ddd6fe; }
-.bgo--dark:hover { background: #8b5cf6; color: #fff; }
+.bgo--dark { background: rgba(255, 255, 255, 0.1); color: #e4e4e7; }
+.bgo--dark:hover { background: #fff; color: #111113; }
 .codebox {
   border-radius: 14px;
-  background: #17151f;
-  border: 1px solid rgba(167, 139, 250, 0.18);
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   overflow: hidden;
   min-height: 132px;
   display: flex;
@@ -1254,7 +1246,7 @@ async function copyQqGroup() {
 }
 .codebar {
   display: flex; align-items: center; gap: 10px; padding: 12px 16px;
-  border-bottom: 1px solid rgba(167, 139, 250, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 .method {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -1264,13 +1256,13 @@ async function copyQqGroup() {
 .endpoint { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: #e4e4e7; }
 .codebody { margin: 0; padding: 14px 16px 4px; font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.7; }
 .codebody .p { color: #71717a; }
-.codebody .k { color: #c4b5fd; }
-.codebody .s { color: #f5d0fe; }
+.codebody .k { color: #e4e4e7; }
+.codebody .s { color: #a1a1aa; }
 
 /* ================= 02 · 灵感画廊 ================= */
-.gallery { padding: 76px 0 16px; }
+.gallery { padding: 72px 0 16px; }
 .work-grid {
-  width: min(1200px, calc(100% - 48px));
+  width: min(1240px, calc(100% - 48px));
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1282,8 +1274,8 @@ async function copyQqGroup() {
   margin: 0;
   border-radius: 16px;
   overflow: hidden;
-  background: var(--v3-card);
-  border: 1px solid var(--v3-line);
+  background: var(--v5-card);
+  border: 1px solid var(--v5-line);
   padding: 6px;
   cursor: pointer;
   outline: none;
@@ -1294,8 +1286,8 @@ async function copyQqGroup() {
 .work-card--hero { grid-column: span 2; grid-row: span 2; }
 .work-card:hover, .work-card:focus-visible {
   transform: translateY(-4px);
-  border-color: rgba(124, 58, 237, 0.28);
-  box-shadow: 0 22px 44px -22px rgba(124, 58, 237, 0.3);
+  border-color: rgba(17, 17, 19, 0.28);
+  box-shadow: 0 22px 44px -22px rgba(0, 0, 0, 0.25);
 }
 .work-img {
   position: relative;
@@ -1305,26 +1297,26 @@ async function copyQqGroup() {
   min-height: 0;
   border-radius: 11px;
   overflow: hidden;
-  background: var(--v3-soft);
+  background: var(--v5-soft);
 }
 .work-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s ease; }
 .work-card:hover .work-img img { transform: scale(1.04); }
 .work-idx {
   position: absolute; top: 10px; left: 10px; padding: 3px 8px; border-radius: 7px;
-  background: rgba(20, 16, 32, 0.56); backdrop-filter: blur(6px);
+  background: rgba(17, 17, 19, 0.65); backdrop-filter: blur(6px);
   color: #fff; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .work-overlay {
   position: absolute; left: 0; right: 0; bottom: 0;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 28px 12px 10px;
-  background: linear-gradient(transparent, rgba(16, 12, 28, 0.72));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
   color: #fff;
 }
 .work-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .work-use {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 11px; font-weight: 600; color: #ddd6fe; flex-shrink: 0;
+  font-size: 11px; font-weight: 600; color: #e4e4e7; flex-shrink: 0;
   opacity: 0; transform: translateX(-4px); transition: opacity 0.16s ease, transform 0.16s ease;
 }
 .work-card:hover .work-use, .work-card:focus-visible .work-use { opacity: 1; transform: translateX(0); }
@@ -1333,8 +1325,8 @@ async function copyQqGroup() {
   grid-column: span 2;
   display: flex; align-items: center; gap: 16px; padding: 20px 24px;
   border-radius: 16px; text-decoration: none;
-  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
-  border: 1.5px dashed rgba(124, 58, 237, 0.35);
+  background: #ffffff;
+  border: 1.5px dashed #d4d4d8;
   transition: border-color 0.16s ease, border-style 0.16s ease;
 }
 .work-cta--span4 { grid-column: span 4; }
@@ -1342,73 +1334,62 @@ async function copyQqGroup() {
 .work-cta--span2 { grid-column: span 2; }
 .work-cta--span1 { grid-column: span 1; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 18px; }
 .work-cta--span1 .work-cta-arrow { align-self: flex-end; }
-.work-cta:hover { border-color: var(--v3-p); border-style: solid; }
+.work-cta:hover { border-color: var(--v5-p); border-style: solid; }
 .work-cta-ic {
-  width: 46px; height: 46px; border-radius: 13px;
-  background: var(--v3-grad); color: #fff; display: grid; place-items: center; flex-shrink: 0;
-  box-shadow: 0 10px 20px -8px rgba(124, 58, 237, 0.55);
+  width: 44px; height: 44px; border-radius: 12px;
+  background: var(--v5-p); color: #fff; display: grid; place-items: center; flex-shrink: 0;
 }
 .work-cta-txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
-.work-cta-txt strong { font-size: 15.5px; font-weight: 800; color: #4c1d95; }
-.work-cta-txt small { font-size: 12px; color: #6d5a9e; }
+.work-cta-txt strong { font-size: 15.5px; font-weight: 800; color: var(--v5-fg); }
+.work-cta-txt small { font-size: 12px; color: var(--v5-fg2); }
 .work-cta-arrow {
-  width: 36px; height: 36px; border-radius: 999px; background: #fff; color: var(--v3-pd);
-  display: grid; place-items: center; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.14); flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: 999px; background: var(--v5-soft); color: var(--v5-fg);
+  display: grid; place-items: center; flex-shrink: 0;
 }
-.gallery-empty { text-align: center; color: var(--v3-fg3); font-size: 14px; padding: 40px 0; }
+.gallery-empty { text-align: center; color: var(--v5-fg3); font-size: 14px; padding: 40px 0; }
 
 /* ================= CTA ================= */
 .cta {
-  position: relative;
-  overflow: hidden;
-  width: min(1200px, calc(100% - 48px));
-  margin: 76px auto 72px;
-  padding: 68px 32px;
-  border-radius: 26px;
+  width: min(1240px, calc(100% - 48px));
+  margin: 72px auto 64px;
+  padding: 64px 32px;
+  border-radius: 24px;
   text-align: center;
-  background: var(--v3-grad);
-  box-shadow: 0 28px 64px -24px rgba(124, 58, 237, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: #111113;
+  box-shadow: 0 28px 64px -26px rgba(0, 0, 0, 0.35);
 }
-.cta-bg {
-  position: absolute; inset: 0; pointer-events: none;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(60% 80% at 50% 50%, #000, transparent 85%);
-}
-.cta h2 { position: relative; margin: 0; font-size: clamp(26px, 3.2vw, 38px); font-weight: 850; letter-spacing: -0.03em; color: #fff; }
-.cta p { position: relative; margin: 12px 0 26px; font-size: 15px; color: rgba(255, 255, 255, 0.85); }
+.cta h2 { margin: 0; font-size: clamp(26px, 3.2vw, 38px); font-weight: 850; letter-spacing: -0.03em; color: #fff; }
+.cta p { margin: 12px 0 26px; font-size: 15px; color: rgba(255, 255, 255, 0.72); }
 .cta-btn {
-  position: relative; display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 28px;
-  border-radius: 12px; background: #fff; color: var(--v3-pd); font-size: 14.5px; font-weight: 800;
-  text-decoration: none; box-shadow: 0 14px 28px -12px rgba(20, 8, 40, 0.5);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 26px;
+  border-radius: 12px; background: #fff; color: #111113; font-size: 14.5px; font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.15s ease;
 }
-.cta-btn:hover { transform: translateY(-2px); box-shadow: 0 18px 36px -12px rgba(20, 8, 40, 0.6); }
+.cta-btn:hover { transform: translateY(-2px); background: #f4f4f5; }
 
 /* ================= FOOTER ================= */
-.foot { background: var(--v3-card); border-top: 1px solid var(--v3-line); }
-.foot-inner { max-width: 1200px; margin: 0 auto; padding: 52px 24px 28px; }
+.foot { background: var(--v5-card); border-top: 1px solid var(--v5-line); }
+.foot-inner { max-width: 1240px; margin: 0 auto; padding: 52px 24px 28px; }
 .f-grid { display: grid; grid-template-columns: 2.2fr 1fr 1fr 1fr; gap: 36px; }
 .f-logo { display: flex; align-items: center; gap: 10px; }
 .f-logo-img { width: 30px; height: 30px; border-radius: 8px; }
-.f-word { font-size: 19px; font-weight: 800; color: var(--v3-fg); }
-.f-desc { margin: 14px 0 0; max-width: 340px; font-size: 13px; line-height: 1.7; color: var(--v3-fg2); }
+.f-word { font-size: 19px; font-weight: 800; color: var(--v5-fg); }
+.f-desc { margin: 14px 0 0; max-width: 340px; font-size: 13px; line-height: 1.7; color: var(--v5-fg2); }
 .f-social { margin-top: 16px; display: flex; gap: 8px; }
 .fs-item {
   width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
-  background: var(--v3-bg); border: 1px solid var(--v3-line); color: var(--v3-fg2); cursor: pointer;
+  background: var(--v5-bg); border: 1px solid var(--v5-line); color: var(--v5-fg2); cursor: pointer;
   transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
-.fs-item:hover { color: var(--v3-pd); border-color: rgba(124, 58, 237, 0.3); background: #f5f3ff; }
+.fs-item:hover { color: var(--v5-fg); border-color: rgba(17, 17, 19, 0.3); background: var(--v5-soft); }
 .f-col { display: flex; flex-direction: column; gap: 10px; }
-.f-col-h { font-size: 13px; font-weight: 800; color: var(--v3-fg); margin-bottom: 4px; }
-.f-link { font-size: 13px; color: var(--v3-fg2); text-decoration: none; transition: color 0.14s ease; width: fit-content; }
-.f-link:hover { color: var(--v3-p); }
+.f-col-h { font-size: 13px; font-weight: 800; color: var(--v5-fg); margin-bottom: 4px; }
+.f-link { font-size: 13px; color: var(--v5-fg2); text-decoration: none; transition: color 0.14s ease; width: fit-content; }
+.f-link:hover { color: var(--v5-fg); }
 .f-bottom {
-  margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--v3-line);
-  display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--v3-fg3);
+  margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--v5-line);
+  display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--v5-fg3);
 }
 
 .pop-enter-active, .pop-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
@@ -1419,14 +1400,30 @@ async function copyQqGroup() {
 .reveal.in { opacity: 1; translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; translate: none; transition: none; } }
 
+@media (max-width: 1120px) {
+  .h3-left { width: 460px; padding: 24px 32px; }
+}
+
 @media (max-width: 960px) {
-  .hero { padding-top: 48px; }
-  .stage-wrap { width: calc(100% - 32px); }
-  .hero-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .stage-card.offset, .stage-card.tall { height: 220px; margin-top: 0; }
-  .stage-card:nth-child(5) { display: none; }
-  .stage-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; }
-  .hstat:nth-child(3) { border-right: 0; }
+  .h3-hero {
+    flex-direction: column;
+    min-height: 0;
+    max-height: none;
+  }
+  .h3-left {
+    width: 100%;
+    padding: 28px 20px 18px;
+  }
+  .h3-slogan { font-size: 46px; }
+  .h3-sub { margin: 10px 0 20px; }
+  .h3-right {
+    padding: 0 20px 24px;
+    flex-direction: column;
+  }
+  .h3-main-pic { aspect-ratio: 4 / 5; max-height: 440px; flex: none; }
+  .h3-side-pics { flex-direction: row; height: 150px; }
+  .h3-side-pic { height: 100%; }
+
   .bento { grid-template-columns: 1fr; }
   .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
   .work-img { height: auto; flex: none; aspect-ratio: 3 / 2; }
@@ -1444,22 +1441,20 @@ async function copyQqGroup() {
 }
 
 @media (max-width: 600px) {
-  .hero { padding: 28px 16px 24px; }
-  .hero-title { font-size: 34px; }
-  .hero-sub { font-size: 14px; }
-  .prompt-box { padding: 12px; border-radius: 16px; }
-  .prompt-input { min-height: 48px; font-size: 14px; }
-  .bar-select { min-width: 118px; flex: 1; }
+  .h3-left { padding: 20px 16px 14px; }
+  .h3-slogan { font-size: 40px; }
+  .pbox { padding: 12px; border-radius: 16px; }
+  .pbox-input { min-height: 48px; font-size: 14px; }
+  .bar-select { min-width: 112px; flex: 1; }
   .param-popover { left: auto; right: 0; }
-  .stage-wrap { width: calc(100% - 32px); margin-top: 26px; }
-  .stage-card.offset, .stage-card.tall { height: 196px; }
-  .stage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hstat { border-right: 0; }
-  .hstat:last-child { grid-column: span 2; }
+  .h3-right { padding: 0 16px 18px; }
+  .h3-main-pic { height: 340px; aspect-ratio: auto; }
+  .h3-side-pics { height: 110px; gap: 8px; }
+
   .section-head { flex-direction: column; align-items: flex-start; margin-bottom: 20px; width: calc(100% - 32px); }
-  .section-head h2 { font-size: 25px; }
+  .section-head h2 { font-size: 24px; }
   .bento, .work-grid, .cta { width: calc(100% - 32px); }
-  .features, .gallery { padding-top: 56px; }
+  .features, .gallery { padding-top: 52px; }
   .bcard { padding: 18px; }
   .widget { padding: 14px; min-height: 114px; }
   .w-ratio { gap: 12px; }
@@ -1473,7 +1468,7 @@ async function copyQqGroup() {
   .work-card--hero,
   .work-cta, .work-cta--span1, .work-cta--span2, .work-cta--span3, .work-cta--span4 { grid-column: auto; }
   .work-use { opacity: 1; transform: none; }
-  .cta { margin-top: 56px; margin-bottom: 48px; padding: 48px 20px; border-radius: 20px; }
+  .cta { margin-top: 52px; margin-bottom: 44px; padding: 48px 20px; border-radius: 20px; }
   .f-grid { grid-template-columns: 1fr 1fr; gap: 26px; }
   .f-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }
 }

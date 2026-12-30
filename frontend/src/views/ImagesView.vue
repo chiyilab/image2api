@@ -269,8 +269,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
     <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
       <div v-for="f in items" :key="f.name"
-           class="media-card group relative rounded-xl overflow-hidden bg-[#14131a] aspect-[4/5] cursor-zoom-in transition-all"
-           :class="picked.has(f.name) ? 'ring-2 ring-violet-600 shadow-lg shadow-violet-500/20' : 'ring-1 ring-[#e9e8ee]'"
+           class="media-card group relative rounded-xl overflow-hidden bg-[#111113] aspect-[4/5] cursor-zoom-in transition-all"
+           :class="picked.has(f.name) ? 'ring-2 ring-[#111113] shadow-lg shadow-black/15' : 'ring-1 ring-[#e7e7e9]'"
            @click="selected = f">
         <!-- media -->
         <template v-if="f.kind === 'video'">
@@ -299,7 +299,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             <Icon name="check" class="w-3 h-3" />
           </button>
           <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1"
-                :class="f.kind === 'video' ? 'bg-sky-500/25 text-sky-100 ring-sky-400/40' : 'bg-violet-500/30 text-violet-100 ring-violet-400/45'">
+                :class="f.kind === 'video' ? 'bg-sky-500/25 text-sky-100 ring-sky-400/40' : 'bg-white/20 text-white ring-white/35'">
             {{ f.kind === 'video' ? '视频' : '图像' }}
           </span>
         </div>
@@ -444,6 +444,6 @@ html.dark .pg-on { background: rgb(255 255 255 / 0.92); color: rgb(15 23 42); }
 .pick svg { opacity: 0; transition: opacity 0.15s; }
 .pick:hover { background: rgb(0 0 0 / 0.65); }
 .pick:hover svg { opacity: 0.6; }
-.pick-on { background: #7c3aed; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.92); }
+.pick-on { background: #111113; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.92); }
 .pick-on svg { opacity: 1; }
 </style>

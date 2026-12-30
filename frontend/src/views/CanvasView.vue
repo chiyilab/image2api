@@ -1144,9 +1144,9 @@ const saveLabel = computed(() => ({
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .cv-btn:hover:not(:disabled) {
-  color: #6d28d9;
-  border-color: rgb(124 58 237 / 0.32);
-  box-shadow: 0 4px 14px -6px rgb(124 58 237 / 0.28);
+  color: #111113;
+  border-color: rgb(17 17 19 / 0.3);
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.16);
 }
 .cv-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .cv-btn--danger:hover:not(:disabled) {
@@ -1166,8 +1166,8 @@ const saveLabel = computed(() => ({
   color: #52525b;
 }
 .cv-btn--ghost:hover:not(:disabled) {
-  background: #f3efff;
-  color: #6d28d9;
+  background: #f1f1f2;
+  color: #111113;
   border-color: transparent;
   box-shadow: none;
 }
@@ -1292,18 +1292,18 @@ const saveLabel = computed(() => ({
   border-radius: 11px;
   display: grid;
   place-items: center;
-  background: #f5f3ff;
-  color: #6d28d9;
+  background: #f1f1f2;
+  color: #111113;
   transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
-.cv-tool__tx { font-size: 11px; font-weight: 600; color: #52525b; transition: color 0.14s ease; }
-.cv-tool:hover { background: #faf9fe; }
+.cv-tool__tx { font-size: 11px; font-weight: 600; color: #4f4f55; transition: color 0.14s ease; }
+.cv-tool:hover { background: #f6f6f6; }
 .cv-tool:hover .cv-tool__ic {
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  background: #111113;
   color: #fff;
-  box-shadow: 0 6px 16px -6px rgb(124 58 237 / 0.65);
+  box-shadow: 0 6px 14px -6px rgb(0 0 0 / 0.35);
 }
-.cv-tool:hover .cv-tool__tx { color: #6d28d9; }
+.cv-tool:hover .cv-tool__tx { color: #111113; }
 
 /* 左下角快捷键提示 */
 .cv-keys {
@@ -1337,10 +1337,10 @@ const saveLabel = computed(() => ({
   justify-content: center;
   font-size: 17px;
   font-weight: 800;
-  color: #6d28d9;
-  border: 2px dashed #7c3aed;
+  color: #111113;
+  border: 2px dashed #111113;
   border-radius: 24px;
-  background: rgb(245 243 255 / 0.86);
+  background: rgb(246 246 246 / 0.88);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   pointer-events: none;
@@ -1374,23 +1374,23 @@ const saveLabel = computed(() => ({
 }
 .cv-composer {
   width: 100%;
-  border: 1px solid rgb(124 58 237 / 0.14);
+  border: 1px solid #e7e7e9;
   border-radius: 24px;
   background: rgb(255 255 255 / 0.96);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   backdrop-filter: blur(22px) saturate(1.4);
   box-shadow:
-    0 2px 6px rgb(24 24 27 / 0.04),
-    0 24px 64px -16px rgb(76 29 149 / 0.22),
+    0 2px 6px rgb(17 17 19 / 0.04),
+    0 24px 64px -16px rgb(17 17 19 / 0.14),
     0 0 0 5px rgb(255 255 255 / 0.5);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
   overflow: visible;
 }
 .cv-composer:focus-within {
-  border-color: rgb(124 58 237 / 0.5);
+  border-color: rgb(17 17 19 / 0.45);
   box-shadow:
-    0 0 0 4px rgb(124 58 237 / 0.11),
-    0 28px 70px -16px rgb(76 29 149 / 0.28),
+    0 0 0 4px rgb(17 17 19 / 0.08),
+    0 28px 70px -16px rgb(17 17 19 / 0.18),
     0 0 0 5px rgb(255 255 255 / 0.5);
 }
 .cv-composer__head {
@@ -1405,7 +1405,7 @@ const saveLabel = computed(() => ({
   gap: 6px;
   font-size: 12px;
   font-weight: 800;
-  color: #6d28d9;
+  color: #111113;
   letter-spacing: 0.02em;
 }
 .cv-composer__hint { font-size: 11px; color: #a1a1aa; }
@@ -1432,7 +1432,7 @@ const saveLabel = computed(() => ({
   height: 56px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgb(124 58 237 / 0.18);
+  border: 1px solid #e7e7e9;
   background: #f4f4f6;
   box-shadow: 0 3px 10px rgb(24 24 27 / 0.08);
 }
@@ -1459,9 +1459,9 @@ const saveLabel = computed(() => ({
   height: 56px;
   flex-shrink: 0;
   border-radius: 14px;
-  border: 1.5px dashed rgb(124 58 237 / 0.38);
-  background: #faf8ff;
-  color: #6d28d9;
+  border: 1.5px dashed rgb(17 17 19 / 0.28);
+  background: #fafafa;
+  color: #111113;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1470,8 +1470,8 @@ const saveLabel = computed(() => ({
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease;
 }
-.cv-refadd:hover { border-color: #7c3aed; background: #f3eeff; }
-.cv-refadd__n { font-size: 10px; font-weight: 700; color: #8b7aa8; line-height: 1; }
+.cv-refadd:hover { border-color: #111113; background: #f1f1f2; }
+.cv-refadd__n { font-size: 10px; font-weight: 700; color: #71717a; line-height: 1; }
 .cv-composer__ta {
   flex: 1;
   min-width: 0;
@@ -1517,32 +1517,32 @@ const saveLabel = computed(() => ({
   gap: 6px;
 }
 .cv-gen {
-  border: 1px solid rgb(255 255 255 / 0.2);
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  border: 1px solid #111113;
+  background: #111113;
   color: #fff;
   font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 8px 22px -6px rgb(124 58 237 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.28);
-  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.38);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
 .cv-gen:hover:not(:disabled) {
   transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow: 0 12px 28px -6px rgb(124 58 237 / 0.68), inset 0 1px 0 rgb(255 255 255 / 0.32);
+  background: #27272a;
+  box-shadow: 0 12px 24px -8px rgb(0 0 0 / 0.45);
 }
 .cv-gen:disabled { opacity: 0.5; cursor: not-allowed; }
 .cv-genmsg {
   font-size: 12px;
   font-weight: 600;
-  color: #6d28d9;
+  color: #111113;
   background: rgb(255 255 255 / 0.95);
-  border: 1px solid rgb(124 58 237 / 0.2);
+  border: 1px solid #e7e7e9;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-radius: 999px;
   padding: 5px 14px;
-  box-shadow: 0 8px 24px -8px rgb(76 29 149 / 0.25);
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.16);
 }
 .cv-nomodels {
   font-size: 11px;
@@ -1630,16 +1630,16 @@ const saveLabel = computed(() => ({
 }
 .cv-picker__grid img:hover {
   transform: translateY(-2px);
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 3px rgb(124 58 237 / 0.16);
+  border-color: #111113;
+  box-shadow: 0 0 0 3px rgb(17 17 19 / 0.12);
 }
 .cv-picker__up {
   width: 100%;
   aspect-ratio: 1;
   border-radius: 13px;
-  border: 1.5px dashed rgb(124 58 237 / 0.4);
-  background: #faf8ff;
-  color: #6d28d9;
+  border: 1.5px dashed rgb(17 17 19 / 0.3);
+  background: #fafafa;
+  color: #111113;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1650,7 +1650,7 @@ const saveLabel = computed(() => ({
   cursor: pointer;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
-.cv-picker__up:hover { border-color: #7c3aed; background: #f3eeff; }
+.cv-picker__up:hover { border-color: #111113; background: #f1f1f2; }
 .cv-picker__up:disabled { opacity: 0.6; cursor: wait; }
 
 @media (max-width: 860px) {

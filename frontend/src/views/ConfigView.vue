@@ -377,8 +377,8 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
           <div class="flex items-center gap-2.5 shrink-0">
             <div @click="pickLogo" @drop="onLogoDrop" @dragover.prevent="logoDragOver = true" @dragleave="logoDragOver = false"
                  title="点击或拖拽图片替换"
-                 class="w-16 h-16 rounded-xl grid place-items-center overflow-hidden shrink-0 cursor-pointer border border-dashed border-[var(--hairline)] transition-all hover:border-violet-400"
-                 :class="logoDragOver ? 'ring-2 ring-violet-500/35 bg-violet-50/60 border-violet-400' : ''">
+                 class="w-16 h-16 rounded-xl grid place-items-center overflow-hidden shrink-0 cursor-pointer border border-dashed border-[var(--hairline)] transition-all hover:border-[#111113]"
+                 :class="logoDragOver ? 'ring-2 ring-[#111113]/25 bg-[#f1f1f2] border-[#111113]' : ''">
               <img v-if="logoPreview" :src="logoPreview" class="w-full h-full object-cover" />
               <Logo v-else :size="64" class="w-full h-full" />
             </div>
@@ -737,7 +737,7 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
 .cfg-tabs-wrap { overflow-x: auto; padding-bottom: 2px; }
 .cfg-tabs {
   display: inline-flex; padding: 4px; border-radius: 12px;
-  background: #ececf1; gap: 2px;
+  background: #f1f1f2; gap: 2px;
 }
 .cfg-tab {
   height: 32px; padding: 0 14px; border-radius: 9px; border: 0;
@@ -769,7 +769,7 @@ onMounted(() => { loadSite(); loadReg(); loadSmtp(); loadCaptcha(); loadCredits(
   font-size: 12.5px; font-weight: 600; cursor: pointer;
   transition: all 0.15s ease;
 }
-.pay-chip:hover { color: var(--fg); border-color: rgba(124, 58, 237, 0.35); }
+.pay-chip:hover { color: var(--fg); border-color: rgba(17, 17, 19, 0.35); }
 .pay-chip.on {
   background: var(--accent-soft); color: var(--accent-fg);
   border-color: var(--accent); font-weight: 700;
@@ -825,7 +825,7 @@ html.dark .hint b { color: rgb(253 164 175); }
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.2);
   transition: transform 0.18s ease;
 }
-.sw:checked { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+.sw:checked { background: #111113; }
 .sw:checked::after { transform: translateX(calc(2.35rem - 1.3rem)); }
 .sw:focus-visible { box-shadow: 0 0 0 3px var(--accent-ring); }
 .sw:disabled { cursor: not-allowed; opacity: 0.55; }
@@ -858,7 +858,7 @@ html.dark .num, html.dark .txt, html.dark .field {
 .btn-primary {
   padding: 0.55rem 1.15rem; border-radius: 0.7rem;
   font-size: 0.82rem; font-weight: 700; color: white;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  background: #111113;
   border: 1px solid rgb(109 40 217 / 0.45);
   box-shadow: 0 6px 18px -6px var(--accent-glow);
   transition: filter 0.15s, transform 0.12s, box-shadow 0.15s, opacity 0.15s;

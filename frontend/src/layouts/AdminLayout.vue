@@ -9,22 +9,22 @@ import { auth, logout } from '../auth'
 const route = useRoute()
 const router = useRouter()
 const mobileNav = ref(false)
-const avatarOpen = ref(false)
+const quickQuery = ref('')
+const quickOpen = ref(false)
+const quickBoxRef = ref(null)
 
-// v3 后台双栏导航：左侧 76px 窄图标栏 + 164px 二级菜单栏，现有路由全部保持不变
+// v5 单层分组导航：去掉“76px 窄栏 + 164px 二级栏”双层嵌套，14 个后台路由一栏直达
 const navGroups = [
   {
     key: 'overview',
     label: '总览',
-    icon: 'spark',
     items: [
-      { label: '概览', to: '/admin/overview', icon: 'overview' },
+      { label: '运营概览', to: '/admin/overview', icon: 'overview' },
     ],
   },
   {
     key: 'models',
-    label: '模型',
-    icon: 'image',
+    label: '模型与渠道',
     items: [
       { label: '模型管理', to: '/admin/models', icon: 'models' },
       { label: '渠道管理', to: '/admin/channels', icon: 'plug' },
@@ -32,8 +32,7 @@ const navGroups = [
   },
   {
     key: 'users',
-    label: '用户',
-    icon: 'accounts',
+    label: '用户与财务',
     items: [
       { label: '用户管理', to: '/admin/users', icon: 'accounts' },
       { label: '并发分组', to: '/admin/concurrency', icon: 'shield' },
@@ -44,50 +43,82 @@ const navGroups = [
   },
   {
     key: 'content',
-    label: '内容',
-    icon: 'files',
+    label: '内容与安全',
     items: [
       { label: '作品管理', to: '/admin/images', icon: 'files' },
       { label: '首页内容', to: '/admin/showcase', icon: 'image' },
+      { label: '日志管理', to: '/admin/logs', icon: 'log' },
       { label: '违禁词列表', to: '/admin/banned-words', icon: 'ban' },
-      { label: '违禁词触发列表', to: '/admin/banned-word-hits', icon: 'ban' },
+      { label: '违禁词触发', to: '/admin/banned-word-hits', icon: 'ban' },
     ],
   },
   {
     key: 'system',
     label: '系统',
-    icon: 'config',
     items: [
-      { label: '日志管理', to: '/admin/logs', icon: 'log' },
       { label: '系统配置', to: '/admin/config', icon: 'config' },
     ],
   },
 ]
 
+const allAdminItems = navGroups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.label })))
+const quickResults = computed(() => {
+  const q = quickQuery.value.trim().toLowerCase()
+  const base = [
+    ...allAdminItems,
+    { label: '画图工作台', to: '/user', icon: 'image', group: '前台' },
+    { label: '前台首页', to: '/', icon: 'home', group: '前台' },
+  ]
+  if (!q) return base.slice(0, 8)
+  return base.filter((x) => x.label.toLowerCase().includes(q) || x.group.toLowerCase().includes(q) || x.to.toLowerCase().includes(q))
+})
+
 const activeGroup = computed(() =>
   navGroups.find((g) => g.items.some((it) => route.path.startsWith(it.to))) || navGroups[0],
 )
 
-const currentLabel = computed(() => route.meta?.label || '概览')
+const currentLabel = computed(() => route.meta?.label || '运营概览')
 const adminName = computed(() => (auth.user?.name || auth.user?.email || '管理员').trim())
 const adminAvatar = computed(() => Array.from(adminName.value)[0]?.toUpperCase() || 'A')
 
 watch(() => route.path, () => {
   mobileNav.value = false
-  avatarOpen.value = false
+  quickOpen.value = false
+  quickQuery.value = ''
 })
 
 function onKeydown(e) {
   if (e.key === 'Escape') {
     mobileNav.value = false
-    avatarOpen.value = false
+    quickOpen.value = false
   }
 }
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+function onDocClick(e) {
+  if (quickOpen.value && quickBoxRef.value && !quickBoxRef.value.contains(e.target)) {
+    quickOpen.value = false
+  }
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  document.addEventListener('mousedown', onDocClick)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('mousedown', onDocClick)
+})
+
+function jumpTo(item) {
+  if (!item) return
+  quickOpen.value = false
+  quickQuery.value = ''
+  router.push(item.to)
+}
+
+function onQuickEnter() {
+  if (quickResults.value.length) jumpTo(quickResults.value[0])
+}
 
 async function doLogout() {
-  avatarOpen.value = false
   await logout()
   router.replace('/')
 }
@@ -113,110 +144,58 @@ async function copyQqGroup() {
 <template>
   <div class="theme-x h-screen flex flex-col lg:flex-row bg-[var(--app-bg)] text-[color:var(--fg-2)] overflow-hidden">
 
-    <!-- ===== Desktop Rail (76px) ===== -->
-    <aside class="v3-rail hidden lg:flex" aria-label="后台主分组">
-      <router-link to="/" class="rail-mark" title="返回首页">
-        <img v-if="site.logo" :src="site.logo" :alt="site.title" class="w-full h-full object-cover rounded-[11px]" />
-        <Logo v-else :size="36" />
+    <!-- ===== Desktop: 单层 216px 统一分组侧栏 ===== -->
+    <aside class="v5-side" aria-label="后台导航">
+      <router-link to="/" class="side-brand" title="返回前台首页">
+        <img v-if="site.logo" :src="site.logo" :alt="site.title" class="w-8 h-8 rounded-[9px] object-cover shrink-0" />
+        <Logo v-else :size="30" />
+        <span class="brand-word text-[16px] truncate">{{ site.title }}</span>
+        <span class="adm-badge">Admin</span>
       </router-link>
 
-      <nav class="rail-nav">
-        <router-link
-          v-for="g in navGroups"
-          :key="g.key"
-          :to="g.items[0].to"
-          class="rail-item"
-          :class="{ on: activeGroup.key === g.key }"
-          :title="g.label"
-        >
-          <Icon :name="g.icon" :size="19" />
-          <span>{{ g.label }}</span>
-        </router-link>
-      </nav>
-
-      <div class="rail-foot">
-        <router-link to="/user" class="rail-item rail-item--sm" title="打开画图台">
-          <Icon name="image" :size="17" />
-          <span>画图</span>
-        </router-link>
-        <router-link to="/" class="rail-item rail-item--sm" title="返回前台首页">
-          <Icon name="home" :size="17" />
-          <span>前台</span>
-        </router-link>
-        <button
-          type="button"
-          class="rail-avatar"
-          :class="{ open: avatarOpen }"
-          title="管理员菜单"
-          @click.stop="avatarOpen = !avatarOpen"
-        >
-          {{ adminAvatar }}
-        </button>
-      </div>
-    </aside>
-
-    <!-- ===== Desktop Secondary Sidebar (164px) ===== -->
-    <aside class="v3-sub hidden lg:flex" aria-label="后台二级菜单">
-      <div class="sub-head">
-        <h4>{{ activeGroup.label }}</h4>
-        <span class="admin-badge">后台</span>
-      </div>
-
-      <nav class="sub-nav">
-        <router-link
-          v-for="it in activeGroup.items"
-          :key="it.to"
-          :to="it.to"
-          class="sub-item"
-          active-class="on"
-        >
-          {{ it.label }}
-        </router-link>
-      </nav>
-
-      <div class="sub-foot">
-        <button type="button" class="qq-box" title="点击复制官方交流群号" @click="copyQqGroup">
-          <div class="flex items-center justify-between gap-1">
-            <span class="qq-tag">QQ 群</span>
-            <span class="text-[10px] text-[var(--fg-3)]">{{ qqCopied ? '已复制 ✓' : '点击复制' }}</span>
-          </div>
-          <div class="text-[12px] font-mono font-bold text-[var(--fg)] tracking-wider mt-1 tabular-nums">{{ QQ_GROUP }}</div>
-        </button>
-      </div>
-    </aside>
-
-    <!-- 管理员头像弹出卡片 -->
-    <transition name="pop">
-      <div v-if="avatarOpen" class="rail-popover hidden lg:block" @click.stop>
-        <div class="flex items-center gap-2.5 p-2">
-          <span class="rail-avatar rail-avatar--lg">{{ adminAvatar }}</span>
-          <div class="min-w-0">
-            <div class="text-[13.5px] font-extrabold text-[#14131a] truncate">{{ adminName }}</div>
-            <div class="text-[11px] text-[#918f9a]">超级管理员</div>
-          </div>
+      <nav class="side-nav">
+        <div v-for="g in navGroups" :key="g.key" class="side-grp">
+          <div class="side-grp-label">{{ g.label }}</div>
+          <router-link
+            v-for="it in g.items"
+            :key="it.to"
+            :to="it.to"
+            class="side-item"
+            active-class="on"
+          >
+            <Icon :name="it.icon" :size="15" />
+            <span class="truncate">{{ it.label }}</span>
+          </router-link>
         </div>
-        <div class="menu-sep"></div>
-        <router-link to="/user" class="menu-item">
-          <Icon name="image" :size="15" /> 打开画图台
-        </router-link>
-        <router-link to="/" class="menu-item">
-          <Icon name="home" :size="15" /> 返回前台首页
-        </router-link>
-        <router-link to="/settings" class="menu-item">
-          <Icon name="config" :size="15" /> 个人设置
-        </router-link>
-        <div class="menu-sep"></div>
-        <button type="button" class="menu-item menu-item--out w-full text-left" @click="doLogout">
-          <Icon name="logout" :size="15" /> 退出登录
+      </nav>
+
+      <div class="side-foot">
+        <button type="button" class="qq-box" title="点击复制官方交流群号" @click="copyQqGroup">
+          <span class="text-[11px] font-semibold text-[#8d8d94]">QQ 群</span>
+          <span class="text-[11.5px] font-mono font-bold text-[#111113] tabular-nums">
+            {{ qqCopied ? '已复制 ✓' : QQ_GROUP }}
+          </span>
         </button>
+
+        <div class="admin-card">
+          <span class="admin-av">{{ adminAvatar }}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-[12.5px] font-bold text-[#111113] truncate">{{ adminName }}</div>
+            <div class="flex items-center gap-1.5 text-[11px] text-[#8d8d94]">
+              <router-link to="/user" class="hover:text-[#111113] transition-colors">画图</router-link>
+              <span>·</span>
+              <router-link to="/" class="hover:text-[#111113] transition-colors">前台</router-link>
+            </div>
+          </div>
+          <button type="button" class="text-[11px] font-semibold text-[#8d8d94] hover:text-[#c2362b] px-1.5 py-1 rounded transition-colors" @click="doLogout">
+            退出
+          </button>
+        </div>
       </div>
-    </transition>
+    </aside>
 
-    <!-- 点击空白关闭菜单 -->
-    <div v-if="avatarOpen" class="fixed inset-0 z-30" @click="avatarOpen = false"></div>
-
-    <!-- ===== Mobile Topbar & Drawer ===== -->
-    <header class="m-top lg:hidden">
+    <!-- ===== Mobile Topbar & Scrollable Quick Tabs ===== -->
+    <header class="v5-mtop">
       <button
         type="button"
         class="m-burger"
@@ -226,11 +205,23 @@ async function copyQqGroup() {
       >
         <Icon name="menu" :size="19" />
       </button>
-      <b class="text-[15.5px] font-extrabold text-[#14131a] truncate">{{ currentLabel }}</b>
+      <b class="text-[15px] font-extrabold text-[#111113] truncate">{{ currentLabel }}</b>
       <span class="flex-1"></span>
       <router-link to="/user" class="m-pill">画图台</router-link>
       <router-link to="/" class="m-pill m-pill--ghost">前台</router-link>
     </header>
+
+    <div class="v5-mtabs" aria-label="快捷切换">
+      <router-link
+        v-for="it in allAdminItems"
+        :key="it.to"
+        :to="it.to"
+        class="mtab"
+        active-class="on"
+      >
+        {{ it.label }}
+      </router-link>
+    </div>
 
     <transition name="fade">
       <div v-if="mobileNav" class="fixed inset-0 z-40 bg-black/40 lg:hidden" @click="mobileNav = false"></div>
@@ -239,9 +230,9 @@ async function copyQqGroup() {
       <aside v-if="mobileNav" class="m-drawer lg:hidden" @click.stop>
         <div class="flex items-center gap-2.5 px-2 mb-3">
           <img v-if="site.logo" :src="site.logo" :alt="site.title" class="w-8 h-8 rounded-[10px] object-cover" />
-          <Logo v-else :size="32" />
-          <b class="brand-word text-[17px]">{{ site.title }}</b>
-          <span class="admin-badge">后台</span>
+          <Logo v-else :size="30" />
+          <b class="brand-word text-[16px]">{{ site.title }}</b>
+          <span class="adm-badge">Admin</span>
           <button type="button" class="ml-auto w-8 h-8 grid place-items-center text-[var(--fg-3)]" aria-label="关闭" @click="mobileNav = false">
             <Icon name="close" :size="16" />
           </button>
@@ -249,7 +240,7 @@ async function copyQqGroup() {
 
         <nav class="flex-1 overflow-y-auto space-y-3 pr-1">
           <div v-for="g in navGroups" :key="g.key">
-            <div class="px-2.5 mb-1 text-[11px] font-bold tracking-wider text-[#918f9a]">{{ g.label }}</div>
+            <div class="px-2.5 mb-1 text-[11px] font-bold tracking-wider text-[#8d8d94]">{{ g.label }}</div>
             <div class="space-y-0.5">
               <router-link
                 v-for="it in g.items"
@@ -258,26 +249,23 @@ async function copyQqGroup() {
                 class="m-link"
                 active-class="m-on"
               >
-                <Icon :name="it.icon" :size="16" />
+                <Icon :name="it.icon" :size="15" />
                 <span>{{ it.label }}</span>
               </router-link>
             </div>
           </div>
         </nav>
 
-        <div class="mt-3 pt-3 border-t border-[var(--hairline)] space-y-2">
-          <button type="button" class="qq-box w-full text-left" @click="copyQqGroup">
-            <div class="flex items-center justify-between">
-              <span class="qq-tag">官方 QQ 群</span>
-              <span class="text-[10px] text-[var(--fg-3)]">{{ qqCopied ? '已复制 ✓' : '点击复制' }}</span>
-            </div>
-            <div class="text-[12px] font-mono font-bold text-[var(--fg)] tracking-wider mt-1">{{ QQ_GROUP }}</div>
+        <div class="mt-3 pt-3 border-t border-[#e7e7e9] space-y-2">
+          <button type="button" class="qq-box w-full" @click="copyQqGroup">
+            <span class="text-[11px] font-semibold text-[#8d8d94]">QQ 群</span>
+            <span class="text-[11.5px] font-mono font-bold text-[#111113]">{{ qqCopied ? '已复制 ✓' : QQ_GROUP }}</span>
           </button>
           <div class="flex items-center gap-2.5 px-1.5">
-            <span class="rail-avatar">{{ adminAvatar }}</span>
+            <span class="admin-av">{{ adminAvatar }}</span>
             <div class="min-w-0 flex-1">
-              <div class="text-[13px] font-bold text-[#14131a] truncate">{{ adminName }}</div>
-              <div class="text-[11px] text-[#918f9a]">超级管理员</div>
+              <div class="text-[13px] font-bold text-[#111113] truncate">{{ adminName }}</div>
+              <div class="text-[11px] text-[#8d8d94]">超级管理员</div>
             </div>
             <button type="button" class="text-xs font-semibold text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50" @click="doLogout">退出</button>
           </div>
@@ -285,274 +273,358 @@ async function copyQqGroup() {
       </aside>
     </transition>
 
-    <!-- ===== Main ===== -->
-    <main class="theme-text flex-1 min-w-0 overflow-y-auto overscroll-y-none [scrollbar-gutter:stable]">
-      <div class="px-4 sm:px-6 lg:px-8 py-5 lg:py-6 max-w-[1520px] mx-auto w-full">
-        <router-view v-slot="{ Component }">
-          <transition name="fade" mode="out-in">
-            <component :is="Component" />
-          </transition>
-        </router-view>
-      </div>
-    </main>
+    <!-- ===== Right Shell: 52px Topbar + Scrollable Canvas ===== -->
+    <div class="flex-1 min-w-0 flex flex-col overflow-hidden">
+      <header class="v5-topbar">
+        <div class="flex items-center gap-2 text-[12.5px] text-[#8d8d94] min-w-0">
+          <span>后台</span>
+          <span>/</span>
+          <span class="truncate">{{ activeGroup.label }}</span>
+          <span>/</span>
+          <b class="text-[#111113] font-bold truncate">{{ currentLabel }}</b>
+        </div>
+
+        <span class="flex-1"></span>
+
+        <div ref="quickBoxRef" class="relative w-56">
+          <div class="quick-input-wrap">
+            <Icon name="search" :size="13" class="text-[#8d8d94] shrink-0" />
+            <input
+              v-model="quickQuery"
+              type="text"
+              placeholder="快捷跳转页面…"
+              class="quick-input"
+              @focus="quickOpen = true"
+              @keydown.enter.prevent="onQuickEnter"
+            />
+          </div>
+
+          <div v-if="quickOpen" class="quick-pop">
+            <button
+              v-for="r in quickResults"
+              :key="r.to"
+              type="button"
+              class="quick-row"
+              @click="jumpTo(r)"
+            >
+              <Icon :name="r.icon" :size="14" class="text-[#4f4f55] shrink-0" />
+              <span class="flex-1 text-left truncate font-semibold text-[#111113]">{{ r.label }}</span>
+              <span class="text-[10.5px] text-[#8d8d94]">{{ r.group }}</span>
+            </button>
+            <div v-if="!quickResults.length" class="px-3 py-2 text-xs text-[#8d8d94]">无匹配页面</div>
+          </div>
+        </div>
+
+        <router-link to="/user" class="top-link">画图台</router-link>
+        <router-link to="/" class="top-link">前台首页</router-link>
+      </header>
+
+      <main class="theme-text flex-1 min-w-0 overflow-y-auto overscroll-y-none [scrollbar-gutter:stable]">
+        <div class="px-4 sm:px-6 lg:px-7 py-5 max-w-[1560px] mx-auto w-full">
+          <router-view v-slot="{ Component }">
+            <transition name="fade" mode="out-in">
+              <component :is="Component" />
+            </transition>
+          </router-view>
+        </div>
+      </main>
+    </div>
   </div>
 </template>
 
 <style scoped>
-/* ===== v3 76px 窄图标栏 ===== */
-.v3-rail {
+/* ===== v5 单层 216px 统一分组侧栏 ===== */
+.v5-side {
   display: none;
-  width: 76px;
+  width: 216px;
   flex: none;
   flex-direction: column;
-  align-items: center;
-  padding: 14px 0 12px;
+  padding: 14px 12px 12px;
   background: #ffffff;
-  border-right: 1px solid #e9e8ee;
-  z-index: 35;
+  border-right: 1px solid #e7e7e9;
 }
 @media (min-width: 1024px) {
-  .v3-rail { display: flex; }
+  .v5-side { display: flex; }
 }
-.rail-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 12px;
-  flex: none;
-  transition: transform 0.15s ease;
-}
-.rail-mark:hover { transform: scale(1.04); }
 
-.rail-nav {
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 6px 12px;
+  border-bottom: 1px solid #e7e7e9;
+  margin-bottom: 8px;
+  text-decoration: none;
+}
+.adm-badge {
+  margin-left: auto;
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f1f1f2;
+  color: #4f4f55;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.side-nav {
   flex: 1;
   min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
   overflow-y: auto;
   scrollbar-width: none;
+  padding-bottom: 6px;
 }
-.rail-nav::-webkit-scrollbar { display: none; }
+.side-nav::-webkit-scrollbar { display: none; }
 
-.rail-item {
-  width: 60px;
-  height: 54px;
-  border-radius: 12px;
+.side-grp + .side-grp { margin-top: 6px; }
+.side-grp-label {
+  padding: 6px 10px 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #8d8d94;
+}
+.side-item {
+  height: 33px;
+  padding: 0 10px;
+  border-radius: 9px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 11px;
+  gap: 9px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #57555f;
+  color: #4f4f55;
   text-decoration: none;
-  flex: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 }
-.rail-item:hover { background: #f3f3f6; color: #14131a; }
-.rail-item.on { background: rgba(124, 58, 237, 0.09); color: #6d28d9; font-weight: 700; }
-.rail-item--sm { height: 44px; font-size: 10.5px; }
+.side-item:hover { background: #f1f1f2; color: #111113; }
+.side-item.on { background: #111113; color: #ffffff; font-weight: 700; }
 
-.rail-foot {
+.side-foot {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e7e7e9;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  flex: none;
+  gap: 8px;
 }
-.rail-avatar {
-  margin-top: 4px;
-  width: 32px;
-  height: 32px;
+.qq-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid #e7e7e9;
+  background: #f6f6f6;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.qq-box:hover { background: #f1f1f2; border-color: #d4d4d8; }
+
+.admin-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+}
+.admin-av {
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 0;
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  background: #111113;
   color: #fff;
   display: grid;
   place-items: center;
   font-size: 12px;
   font-weight: 800;
-  cursor: pointer;
   flex: none;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-.rail-avatar:hover, .rail-avatar.open { transform: scale(1.05); box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22); }
-.rail-avatar--lg { width: 36px; height: 36px; font-size: 14px; cursor: default; margin-top: 0; }
 
-/* ===== v3 164px 二级菜单栏 ===== */
-.v3-sub {
+/* ===== 桌面 52px 轻顶栏 ===== */
+.v5-topbar {
   display: none;
-  width: 164px;
+  height: 52px;
   flex: none;
-  flex-direction: column;
-  background: #fcfcfd;
-  border-right: 1px solid #e9e8ee;
-  padding: 18px 10px 12px;
-}
-@media (min-width: 1024px) {
-  .v3-sub { display: flex; }
-}
-.sub-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 10px 10px;
-}
-.sub-head h4 {
-  font-size: 12px;
-  font-weight: 700;
-  color: #918f9a;
-  letter-spacing: 0.06em;
-}
-.admin-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 6px;
-  font-size: 10px;
-  font-weight: 700;
-  background: rgba(124, 58, 237, 0.09);
-  color: #6d28d9;
-}
-.sub-nav {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.sub-item {
-  height: 36px;
-  display: flex;
-  align-items: center;
-  padding: 0 11px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #57555f;
-  text-decoration: none;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-.sub-item:hover { background: #f3f3f6; color: #14131a; }
-.sub-item.on { background: rgba(124, 58, 237, 0.09); color: #6d28d9; font-weight: 700; }
-
-.sub-foot { margin-top: auto; padding-top: 10px; }
-.qq-box {
-  width: 100%;
-  padding: 9px 10px;
-  border-radius: 11px;
-  border: 1px solid #e9e8ee;
-  background: #ffffff;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.qq-box:hover { border-color: rgba(124, 58, 237, 0.35); background: #faf8ff; }
-.qq-tag {
-  display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px;
-  background: rgba(124, 58, 237, 0.09); color: #6d28d9; font-size: 10px; font-weight: 700;
-}
-
-/* 管理员头像菜单 */
-.rail-popover {
-  position: fixed;
-  left: 84px;
-  bottom: 14px;
-  width: 224px;
-  padding: 8px;
-  border-radius: 16px;
-  background: #fff;
-  border: 1px solid #e9e8ee;
-  box-shadow: 0 24px 50px -18px rgba(20, 10, 50, 0.35);
-  z-index: 50;
-}
-.menu-item {
-  display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #57555f;
-  background: transparent;
-  border: 0;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  padding: 0 24px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #e7e7e9;
+  z-index: 25;
 }
-.menu-item:hover { background: rgba(124, 58, 237, 0.09); color: #6d28d9; }
-.menu-item--out { color: #c2362b; }
-.menu-item--out:hover { background: rgba(239, 68, 68, 0.09); color: #c2362b; }
-.menu-sep { height: 1px; background: #e9e8ee; margin: 6px 4px; }
-
-/* ===== 移动端 ===== */
-.m-top {
-  height: 54px;
-  flex: none;
+@media (min-width: 1024px) {
+  .v5-topbar { display: flex; }
+}
+.quick-input-wrap {
+  height: 32px;
   display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #e7e7e9;
+  background: #f6f6f6;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.quick-input-wrap:focus-within {
+  border-color: #111113;
+  background: #ffffff;
+}
+.quick-input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: #111113;
+}
+.quick-input::placeholder { color: #8d8d94; }
+.quick-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 248px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 1px solid #e7e7e9;
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.22);
+  z-index: 40;
+}
+.quick-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  transition: background 0.12s ease;
+}
+.quick-row:hover { background: #f1f1f2; }
+
+.top-link {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #e7e7e9;
+  background: #ffffff;
+  color: #4f4f55;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.top-link:hover { background: #f1f1f2; color: #111113; border-color: #d4d4d8; }
+
+/* ===== 移动端顶栏 + 横向快捷胶囊 + 抽屉 ===== */
+.v5-mtop {
+  display: flex;
+  height: 52px;
+  flex: none;
   align-items: center;
   gap: 10px;
   padding: 0 14px;
   background: #fff;
-  border-bottom: 1px solid #e9e8ee;
+  border-bottom: 1px solid #e7e7e9;
 }
 @media (min-width: 1024px) {
-  .m-top { display: none; }
+  .v5-mtop { display: none; }
 }
+.v5-mtabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: #f6f6f6;
+  border-bottom: 1px solid #e7e7e9;
+}
+.v5-mtabs::-webkit-scrollbar { display: none; }
+@media (min-width: 1024px) {
+  .v5-mtabs { display: none; }
+}
+.mtab {
+  flex: none;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e7e7e9;
+  color: #4f4f55;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.mtab.on {
+  background: #111113;
+  border-color: #111113;
+  color: #ffffff;
+}
+
 .m-burger {
-  width: 34px; height: 34px; border-radius: 9px; border: 0; background: transparent;
-  color: #14131a; display: grid; place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: #111113;
+  display: grid;
+  place-items: center;
 }
 .m-pill {
-  display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: 9px;
-  background: rgba(124, 58, 237, 0.09); color: #6d28d9; font-size: 12px; font-weight: 700; text-decoration: none;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: #111113;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
-.m-pill--ghost { background: #f3f3f5; color: #57555f; }
+.m-pill--ghost { background: #f1f1f2; color: #4f4f55; }
 
 .m-drawer {
   position: fixed;
   left: 0;
   top: 0;
   bottom: 0;
-  width: 272px;
+  width: 268px;
   z-index: 45;
   background: #fff;
   padding: 16px 12px;
   display: flex;
   flex-direction: column;
-  box-shadow: 24px 0 60px -20px rgba(20, 10, 50, 0.35);
+  box-shadow: 24px 0 60px -20px rgba(0, 0, 0, 0.28);
 }
 .m-link {
   display: flex;
   align-items: center;
-  gap: 11px;
-  height: 39px;
-  padding: 0 12px;
-  border-radius: 10px;
-  font-size: 13.5px;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 13px;
   font-weight: 600;
-  color: #57555f;
+  color: #4f4f55;
   text-decoration: none;
   transition: background 0.14s ease, color 0.14s ease;
 }
-.m-link:hover { background: #f3f3f5; color: #14131a; }
-.m-link.m-on { background: rgba(124, 58, 237, 0.09); color: #6d28d9; font-weight: 700; }
+.m-link:hover { background: #f1f1f2; color: #111113; }
+.m-link.m-on { background: #111113; color: #fff; font-weight: 700; }
 
-.pop-enter-active, .pop-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
-.pop-enter-from, .pop-leave-to { opacity: 0; transform: translateY(4px); }
-.fade-enter-active, .fade-leave-active { transition: opacity 0.14s ease; }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.16s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 .slide-enter-active, .slide-leave-active { transition: transform 0.2s ease; }
 .slide-enter-from, .slide-leave-to { transform: translateX(-100%); }

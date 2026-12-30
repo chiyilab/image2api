@@ -76,11 +76,11 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocClick))
             :aria-expanded="open"
             :disabled="disabled"
             class="field flex items-center justify-between gap-2 text-left !py-0 disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="[compact ? 'h-9 !text-[13px] font-semibold min-w-[7.5rem]' : 'h-10', mono ? 'font-mono' : '', selected ? '' : 'text-[color:var(--fg-faint)]', open ? '!border-[#7c3aed] shadow-[0_0_0_3.5px_var(--accent-ring)]' : '']">
+            :class="[compact ? 'h-9 !text-[13px] font-semibold min-w-[7.5rem]' : 'h-10', mono ? 'font-mono' : '', selected ? '' : 'text-[color:var(--fg-faint)]', open ? '!border-[#111113] shadow-[0_0_0_3.5px_var(--accent-ring)]' : '']">
       <span class="truncate">{{ label }}</span>
       <Icon name="chevron"
             class="w-4 h-4 shrink-0 text-[color:var(--fg-3)] transition-transform duration-200"
-            :class="open ? 'rotate-180 !text-[#7c3aed]' : ''" />
+            :class="open ? 'rotate-180 !text-[#111113]' : ''" />
     </button>
 
     <!-- panel -->
@@ -100,10 +100,10 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocClick))
                 class="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors"
                 :class="[
                   mono ? 'font-mono' : '',
-                  i === active ? 'bg-[#f5f3ff] text-[#6d28d9]' : (o.value === modelValue ? 'text-[#6d28d9] font-semibold' : 'text-[color:var(--fg-2)]'),
+                  i === active ? 'bg-[#f1f1f2] text-[#111113]' : (o.value === modelValue ? 'text-[#111113] font-semibold' : 'text-[color:var(--fg-2)]'),
                 ]">
           <span class="truncate">{{ o.label }}</span>
-          <Icon v-if="o.value === modelValue" name="check" class="w-4 h-4 shrink-0 text-[#7c3aed]" />
+          <Icon v-if="o.value === modelValue" name="check" class="w-4 h-4 shrink-0 text-[#111113]" />
         </button>
         <div v-if="!options.length" class="px-3 py-2 text-xs text-[color:var(--fg-3)]">无选项</div>
       </div>

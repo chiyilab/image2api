@@ -87,8 +87,8 @@ onMounted(load)
             </td>
             <td class="px-3 py-3.5 align-middle text-right tabular-nums">{{ g.user_count }}</td>
             <td class="px-3 py-3.5 align-middle">
-              <span v-if="g.is_default" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-violet-500/10 text-violet-700">
-                <span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span> 默认
+              <span v-if="g.is_default" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-[#111113] text-white">
+                <span class="w-1.5 h-1.5 rounded-full bg-white"></span> 默认
               </span>
               <button v-else @click="setDefault(g)" class="btn-soft text-xs">设为默认</button>
             </td>

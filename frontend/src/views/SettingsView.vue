@@ -243,8 +243,8 @@ async function recharge() {
           <h3>账户信息</h3>
         </div>
         <div class="flex items-center gap-3 text-xs font-semibold">
-          <router-link to="/orders" class="text-[color:var(--fg-3)] hover:text-violet-600 transition-colors">充值订单 →</router-link>
-          <router-link to="/user" class="text-violet-600 hover:underline">去画图 →</router-link>
+          <router-link to="/orders" class="text-[color:var(--fg-3)] hover:text-[#111113] transition-colors">充值订单 →</router-link>
+          <router-link to="/user" class="text-[#111113] hover:underline">去画图 →</router-link>
         </div>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-5">
@@ -297,7 +297,7 @@ async function recharge() {
           <div v-else class="rounded-xl border border-dashed border-[color:var(--hairline)] px-4 py-5 text-center text-xs text-[color:var(--fg-faint)]">
             还没有 Key — 点下面的「生成」按钮自动生成
           </div>
-          <p v-if="apiKey" class="mt-2.5 rounded-lg bg-violet-50 border border-violet-200/70 px-3 py-2 text-[11.5px] font-medium text-violet-800">
+          <p v-if="apiKey" class="mt-2.5 rounded-lg bg-zinc-100 border border-zinc-200 px-3 py-2 text-[11.5px] font-medium text-zinc-900">
             ⚠ 完整 Key 仅显示这一次，请立刻点击右侧「复制」保存。
           </p>
           <div class="mt-3 flex gap-2">
@@ -470,8 +470,8 @@ async function recharge() {
   background: var(--surface-2); color: var(--fg-faint);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
-.ck-today { color: var(--accent-fg); box-shadow: inset 0 0 0 1.5px rgb(124 58 237 / 0.45); }
-.ck-lit { background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #fff; box-shadow: 0 4px 12px -4px rgb(124 58 237 / 0.45); }
+.ck-today { color: var(--fg); box-shadow: inset 0 0 0 1.5px rgb(17 17 19 / 0.45); }
+.ck-lit { background: #111113; color: #fff; box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.35); }
 
 /* Recharge amount / method buttons */
 .amt {
@@ -486,9 +486,9 @@ async function recharge() {
 }
 .amt:hover { color: var(--fg); background: var(--hover); }
 .amt-on {
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  background: #111113;
   color: #fff;
   font-weight: 700;
-  box-shadow: 0 6px 14px -4px rgba(124, 58, 237, 0.45);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.35);
 }
 </style>

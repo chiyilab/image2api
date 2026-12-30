@@ -190,7 +190,7 @@ const pageNumbers = computed(() => {
         </div>
         <button @click="generate" class="btn-primary h-[38px] px-4"><Icon name="plus" class="w-3.5 h-3.5" /> 生成</button>
       </div>
-      <p v-if="form.type === 'marketing'" class="text-[11px] text-violet-600 font-medium mt-2">营销兑换码：同一批次每个用户只能兑换一次。</p>
+      <p v-if="form.type === 'marketing'" class="text-[11px] text-[#52525b] font-medium mt-2">营销兑换码：同一批次每个用户只能兑换一次。</p>
 
       <!-- last batch -->
       <div v-if="lastBatch.length" class="mt-4 rounded-xl bg-[#f7f7f9] border border-[#e9e8ee] p-4">
@@ -264,7 +264,7 @@ const pageNumbers = computed(() => {
             <td class="px-5 py-3.5 align-middle font-mono text-xs text-[var(--fg)] truncate" :title="c.code">
               <span class="inline-flex items-center gap-2">
                 <span class="truncate">{{ c.code }}</span>
-                <span v-if="c.type === 'marketing'" class="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-sans font-bold bg-violet-500/10 text-violet-700">营销</span>
+                <span v-if="c.type === 'marketing'" class="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-sans font-bold bg-[#111113] text-white">营销</span>
               </span>
             </td>
             <td class="px-3 py-3.5 align-middle text-right tabular-nums text-white/85 whitespace-nowrap">

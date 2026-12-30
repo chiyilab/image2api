@@ -791,11 +791,11 @@ defineExpose({
   inset: 0;
   overflow: hidden;
   touch-action: none;
-  background-color: #f5f4f9;
+  background-color: #f6f6f6;
   background-image: radial-gradient(
     circle,
-    rgb(124 58 237 / 0.17) 1.4px,
-    transparent 1.5px
+    rgb(17 17 19 / 0.14) 1.3px,
+    transparent 1.4px
   );
 }
 .cv-stage::before {
@@ -804,8 +804,8 @@ defineExpose({
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(56% 48% at 46% 40%, rgb(139 92 246 / 0.07), transparent 78%),
-    radial-gradient(34% 30% at 85% 18%, rgb(124 58 237 / 0.045), transparent 75%);
+    radial-gradient(56% 48% at 46% 40%, rgb(17 17 19 / 0.03), transparent 78%),
+    radial-gradient(34% 30% at 85% 18%, rgb(17 17 19 / 0.02), transparent 75%);
 }
 .cv-stage.is-panning {
   cursor: grab;
@@ -827,20 +827,20 @@ defineExpose({
   height: 1px;
   overflow: visible;
 }
-/* 常规连线:柔紫虚线;选中或关联时改品牌紫实线 */
+/* 常规连线:中性虚线;选中或关联时改墨黑实线 */
 .cv-edge {
   fill: none;
-  stroke: #a78bfa;
+  stroke: #9a9aa0;
   stroke-width: 2.2;
   stroke-dasharray: 7 6;
 }
 .cv-edge--hot {
-  stroke: #7c3aed;
+  stroke: #111113;
   stroke-width: 2.8;
   stroke-dasharray: none;
 }
 .cv-edge--sel {
-  stroke: #6d28d9;
+  stroke: #111113;
   stroke-width: 3.2;
   stroke-dasharray: none;
 }
@@ -856,15 +856,15 @@ defineExpose({
 }
 .cv-edge-bend {
   fill: #fff;
-  stroke: #7c3aed;
+  stroke: #111113;
   stroke-width: 3;
   pointer-events: none;
-  filter: drop-shadow(0 0 6px rgb(124 58 237 / 0.35));
+  filter: drop-shadow(0 0 6px rgb(0 0 0 / 0.22));
 }
 .cv-marquee {
   position: absolute;
-  border: 1.5px solid #7c3aed;
-  background: rgb(124 58 237 / 0.09);
+  border: 1.5px solid #111113;
+  background: rgb(17 17 19 / 0.08);
   pointer-events: none;
   border-radius: 8px;
 }

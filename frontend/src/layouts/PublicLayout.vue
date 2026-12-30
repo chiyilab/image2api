@@ -80,7 +80,7 @@ async function onLogout() {
 </script>
 
 <template>
-  <div class="theme-x min-h-screen flex flex-col md:flex-row bg-[var(--app-bg)] text-[color:var(--fg-2)] selection:bg-violet-500/20">
+  <div class="theme-x min-h-screen flex flex-col md:flex-row bg-[var(--app-bg)] text-[color:var(--fg-2)] selection:bg-black/15">
 
     <!-- ===== Desktop: v3 76px 窄图标侧边栏 ===== -->
     <aside class="v3-rail hidden md:flex" aria-label="主导航">
@@ -296,7 +296,7 @@ async function onLogout() {
   align-items: center;
   padding: 14px 0 12px;
   background: var(--surface-solid, #ffffff);
-  border-right: 1px solid #e9e8ee;
+  border-right: 1px solid #e7e7e9;
   z-index: 35;
 }
 @media (min-width: 768px) {
@@ -331,7 +331,7 @@ async function onLogout() {
 
 .rail-item {
   width: 60px;
-  height: 46px;
+  height: 52px;
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -340,14 +340,13 @@ async function onLogout() {
   gap: 3px;
   font-size: 11px;
   font-weight: 600;
-  color: #57555f;
+  color: #4f4f55;
   text-decoration: none;
   flex: none;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.rail-item:hover { background: #f3f3f6; color: #14131a; }
-.rail-item.on { background: rgba(124, 58, 237, 0.09); color: #6d28d9; font-weight: 700; }
-.rail-item--admin { color: #6d28d9; }
+.rail-item:hover { background: #f1f1f2; color: #111113; }
+.rail-item.on { background: rgba(0, 0, 0, 0.065); color: #111113; font-weight: 700; }
 
 .rail-foot {
   margin-top: auto;
@@ -365,13 +364,13 @@ async function onLogout() {
   border-radius: 10px;
   border: 0;
   background: transparent;
-  color: #57555f;
+  color: #4f4f55;
   display: grid;
   place-items: center;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
-.rail-bell:hover { background: rgba(124, 58, 237, 0.09); color: #6d28d9; }
+.rail-bell:hover { background: rgba(0, 0, 0, 0.065); color: #111113; }
 .bell-dot {
   position: absolute;
   top: 6px;
@@ -379,28 +378,28 @@ async function onLogout() {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #7c3aed;
+  background: #111113;
   box-shadow: 0 0 0 2px #fff;
 }
 
 .rail-credits {
   font-size: 11.5px;
   font-weight: 800;
-  color: #6d28d9;
+  color: #111113;
   font-variant-numeric: tabular-nums;
   text-decoration: none;
   padding: 2px 6px;
   border-radius: 6px;
   transition: background 0.14s ease;
 }
-.rail-credits:hover { background: rgba(124, 58, 237, 0.09); }
+.rail-credits:hover { background: rgba(0, 0, 0, 0.065); }
 
 .rail-avatar {
   width: 34px;
   height: 34px;
   border-radius: 50%;
   border: 0;
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  background: #111113;
   color: #fff;
   display: grid;
   place-items: center;
@@ -408,10 +407,10 @@ async function onLogout() {
   font-weight: 800;
   cursor: pointer;
   flex: none;
-  box-shadow: 0 6px 14px -6px rgba(124, 58, 237, 0.6);
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.35);
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-.rail-avatar:hover, .rail-avatar.open { transform: scale(1.05); box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22); }
+.rail-avatar:hover, .rail-avatar.open { transform: scale(1.05); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.14); }
 .rail-avatar--lg { width: 38px; height: 38px; font-size: 15px; cursor: default; box-shadow: none; }
 
 .rail-login {
@@ -419,26 +418,26 @@ async function onLogout() {
   height: 32px;
   border: 0;
   border-radius: 10px;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  background: #111113;
   color: #fff;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 8px 16px -10px rgba(124, 58, 237, 0.85);
+  box-shadow: 0 8px 16px -10px rgba(0, 0, 0, 0.35);
 }
-.rail-login:hover { filter: brightness(1.06); }
+.rail-login:hover { background: #27272a; }
 .rail-reg {
   width: 56px;
   height: 28px;
-  border: 1px solid #e9e8ee;
+  border: 1px solid #e7e7e9;
   border-radius: 9px;
   background: #fff;
-  color: #57555f;
+  color: #4f4f55;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
-.rail-reg:hover { color: #6d28d9; border-color: rgba(124, 58, 237, 0.35); }
+.rail-reg:hover { color: #111113; border-color: rgba(17, 17, 19, 0.32); }
 
 /* 头像弹出卡片 */
 .rail-popover {
@@ -449,13 +448,13 @@ async function onLogout() {
   padding: 8px;
   border-radius: 16px;
   background: #fff;
-  border: 1px solid #e9e8ee;
-  box-shadow: 0 24px 50px -18px rgba(20, 10, 50, 0.35);
+  border: 1px solid #e7e7e9;
+  box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.32);
   z-index: 50;
 }
 .menu-head { display: flex; align-items: center; gap: 10px; padding: 8px; }
-.menu-name { font-size: 13.5px; font-weight: 800; color: #14131a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-mail { margin-top: 2px; font-size: 11px; color: #918f9a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-name { font-size: 13.5px; font-weight: 800; color: #111113; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-mail { margin-top: 2px; font-size: 11px; color: #8d8d94; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-balance {
   display: flex;
   align-items: baseline;
@@ -463,14 +462,14 @@ async function onLogout() {
   margin: 4px 0 6px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #f3f3f5;
+  background: #f1f1f2;
   text-decoration: none;
   transition: background 0.14s ease;
 }
-.menu-balance:hover { background: #ede9fe; }
-.mb-label { font-size: 11.5px; font-weight: 600; color: #57555f; }
-.mb-val { font-size: 18px; font-weight: 800; color: #14131a; font-variant-numeric: tabular-nums; }
-.mb-go { margin-left: auto; font-size: 12px; font-weight: 700; color: #6d28d9; }
+.menu-balance:hover { background: #e7e7e9; }
+.mb-label { font-size: 11.5px; font-weight: 600; color: #4f4f55; }
+.mb-val { font-size: 18px; font-weight: 800; color: #111113; font-variant-numeric: tabular-nums; }
+.mb-go { margin-left: auto; font-size: 12px; font-weight: 700; color: #111113; }
 .menu-item {
   display: flex;
   align-items: center;
@@ -480,17 +479,17 @@ async function onLogout() {
   border-radius: 10px;
   font-size: 13px;
   font-weight: 600;
-  color: #57555f;
+  color: #4f4f55;
   background: transparent;
   border: 0;
   text-decoration: none;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
-.menu-item:hover { background: rgba(124, 58, 237, 0.09); color: #6d28d9; }
+.menu-item:hover { background: rgba(0, 0, 0, 0.065); color: #111113; }
 .menu-item--out { color: #c2362b; }
 .menu-item--out:hover { background: rgba(239, 68, 68, 0.09); color: #c2362b; }
-.menu-sep { height: 1px; background: #e9e8ee; margin: 6px 4px; }
+.menu-sep { height: 1px; background: #e7e7e9; margin: 6px 4px; }
 
 /* ===== 移动端顶栏 & 抽屉 ===== */
 .m-top {
@@ -503,7 +502,7 @@ async function onLogout() {
   gap: 10px;
   padding: 0 14px;
   background: #fff;
-  border-bottom: 1px solid #e9e8ee;
+  border-bottom: 1px solid #e7e7e9;
 }
 @media (min-width: 768px) {
   .m-top { display: none; }
@@ -514,19 +513,19 @@ async function onLogout() {
   border-radius: 9px;
   border: 0;
   background: transparent;
-  color: #14131a;
+  color: #111113;
   display: grid;
   place-items: center;
 }
 .m-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
-.m-title { font-size: 15.5px; font-weight: 800; color: #14131a; }
+.m-title { font-size: 15.5px; font-weight: 800; color: #111113; }
 .m-bell {
   position: relative;
   width: 32px;
   height: 32px;
   border: 0;
   background: transparent;
-  color: #57555f;
+  color: #4f4f55;
   display: grid;
   place-items: center;
 }
@@ -537,8 +536,8 @@ async function onLogout() {
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
-  background: rgba(124, 58, 237, 0.09);
-  color: #6d28d9;
+  background: rgba(0, 0, 0, 0.065);
+  color: #111113;
   font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -549,7 +548,7 @@ async function onLogout() {
   padding: 0 14px;
   border: 0;
   border-radius: 9px;
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  background: #111113;
   color: #fff;
   font-size: 12.5px;
   font-weight: 700;
@@ -566,7 +565,7 @@ async function onLogout() {
   padding: 16px 12px;
   display: flex;
   flex-direction: column;
-  box-shadow: 24px 0 60px -20px rgba(20, 10, 50, 0.35);
+  box-shadow: 24px 0 60px -20px rgba(0, 0, 0, 0.28);
 }
 .m-link {
   display: flex;
@@ -577,14 +576,14 @@ async function onLogout() {
   border-radius: 10px;
   font-size: 13.5px;
   font-weight: 600;
-  color: #57555f;
+  color: #4f4f55;
   text-decoration: none;
   transition: background 0.14s ease, color 0.14s ease;
 }
-.m-link:hover { background: #f3f3f5; color: #14131a; }
-.m-link.m-on { background: rgba(124, 58, 237, 0.09); color: #6d28d9; font-weight: 700; }
+.m-link:hover { background: #f1f1f2; color: #111113; }
+.m-link.m-on { background: rgba(0, 0, 0, 0.065); color: #111113; font-weight: 700; }
 .m-bal-card {
-  background: #f3f3f5;
+  background: #f1f1f2;
   border-radius: 13px;
   padding: 11px 12px;
 }
@@ -594,7 +593,7 @@ async function onLogout() {
   height: 28px;
   padding: 0 12px;
   border-radius: 8px;
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  background: #111113;
   color: #fff;
   font-size: 12px;
   font-weight: 700;

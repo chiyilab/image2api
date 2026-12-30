@@ -355,11 +355,11 @@ onMounted(load)
             <template v-else>
               <div v-if="specs.length" class="space-y-2 max-h-[400px] overflow-y-auto p-0.5">
                 <div v-for="s in specs" :key="s.id" @click="togglePick(s.id)"
-                     class="p-3 rounded-xl border border-[#e9e8ee] bg-[#f7f7f9] hover:border-violet-300 cursor-pointer transition-all space-y-2"
+                     class="p-3 rounded-xl border border-[#e7e7e9] bg-[#f6f6f6] hover:border-zinc-400 cursor-pointer transition-all space-y-2"
                      :class="!picked.has(s.id) && 'opacity-50'">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <span class="w-2 h-2 rounded-full shrink-0"
-                          :class="s.kind === 'video' ? 'bg-sky-500' : s.kind === 'text' ? 'bg-amber-500' : 'bg-violet-500'"></span>
+                          :class="s.kind === 'video' ? 'bg-sky-500' : s.kind === 'text' ? 'bg-amber-500' : 'bg-[#111113]'"></span>
                     <code class="font-mono text-[13px] font-semibold text-[var(--fg)] truncate">{{ s.id }}</code>
                     <span class="text-[11px] font-semibold text-[var(--fg-3)] shrink-0">{{ KIND_LABEL[s.kind] || s.kind }}</span>
                     <button type="button" class="ml-auto sw" :class="picked.has(s.id) && 'sw-on'"
@@ -369,7 +369,7 @@ onMounted(load)
                   </div>
                   <div class="pl-[18px] text-[11px] text-[var(--fg-2)]">
                     {{ specText(s) }}
-                    <span v-if="s.specChanged" class="ml-1.5 text-violet-600 font-semibold">规格有更新</span>
+                    <span v-if="s.specChanged" class="ml-1.5 text-[#111113] font-semibold">规格有更新</span>
                   </div>
                   <div class="pl-[18px]" @click.stop>
                     <input v-model.trim="s.alias" type="text" maxlength="64" :disabled="!picked.has(s.id)"
@@ -402,14 +402,14 @@ onMounted(load)
 .lbl { display: block; font-size: 0.72rem; font-weight: 500; color: var(--fg-3); margin-bottom: 0.4rem; }
 
 .op { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 7px; margin-left: 4px; border-radius: 8px; background: var(--surface-solid); color: var(--fg-3); box-shadow: inset 0 0 0 1px var(--hairline); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
-.op:hover { background: var(--accent-soft); color: var(--accent-fg); box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.28); }
-.ch-kpi-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, rgb(139 92 246 / 0.14), rgb(124 58 237 / 0.08)); color: #7c3aed; box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.14); flex-shrink: 0; }
+.op:hover { background: var(--accent-soft); color: var(--accent-fg); box-shadow: inset 0 0 0 1px rgba(17, 17, 19, 0.22); }
+.ch-kpi-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #f1f1f2; color: #111113; box-shadow: inset 0 0 0 1px #e7e7e9; flex-shrink: 0; }
 .ch-kpi-ic--green { background: rgb(16 185 129 / 0.1); color: #059669; box-shadow: inset 0 0 0 1px rgb(16 185 129 / 0.2); }
 .op.danger:hover { background: rgb(244 63 94 / 0.08); color: #dc2626; box-shadow: inset 0 0 0 1px rgb(244 63 94 / 0.28); }
 
 /* iOS-style switch for 模型开关 in the sync modal */
 .sw { position: relative; width: 2rem; height: 1.15rem; border-radius: 9999px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--hairline); transition: background 0.18s ease; flex-shrink: 0; }
 .sw-thumb { position: absolute; top: 2px; left: 2px; width: calc(1.15rem - 4px); height: calc(1.15rem - 4px); border-radius: 9999px; background: var(--surface-solid); box-shadow: 0 1px 2px rgb(15 23 42 / 0.3); transition: transform 0.18s ease; }
-.sw-on { background: #7c3aed; box-shadow: inset 0 0 0 1px #7c3aed; }
+.sw-on { background: #111113; box-shadow: inset 0 0 0 1px #111113; }
 .sw-on .sw-thumb { transform: translateX(calc(2rem - 1.15rem)); }
 </style>

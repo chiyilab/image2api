@@ -183,17 +183,21 @@ async function save() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] flex items-start justify-center overflow-y-auto p-4"
+  <!-- v5 右侧滑出抽屉：编辑模型时保留左侧列表上下文 -->
+  <div class="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] flex justify-end"
        @click.self="emit('close')">
-    <div class="card !shadow-2xl my-12 w-full max-w-lg">
-      <div class="px-5 py-4 border-b border-[var(--hairline)] flex items-center justify-between">
-        <h2 class="text-sm font-bold text-[var(--fg)]">{{ isEdit ? '编辑模型 · ' + (entry?.id || '') : '新增模型' }}</h2>
-        <button @click="emit('close')" class="text-[var(--fg-3)] hover:text-[var(--fg)] transition-colors">
-          <Icon name="close" class="w-5 h-5" />
+    <div class="w-full max-w-[480px] h-full bg-white border-l border-[#e7e7e9] shadow-2xl flex flex-col drawer-in">
+      <div class="px-5 py-4 border-b border-[#e7e7e9] flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-[15px] font-extrabold text-[#111113]">{{ isEdit ? '编辑模型 · ' + (entry?.id || '') : '新增模型' }}</h2>
+          <p class="text-[11px] text-[#8d8d94] mt-0.5">保存后画图台与 API 接口立即生效</p>
+        </div>
+        <button @click="emit('close')" class="w-8 h-8 rounded-lg grid place-items-center text-[var(--fg-3)] hover:bg-[#f1f1f2] hover:text-[#111113] transition-colors">
+          <Icon name="close" class="w-4 h-4" />
         </button>
       </div>
 
-      <div class="p-5 space-y-4">
+      <div class="p-5 space-y-4 flex-1 overflow-y-auto">
         <div v-if="loading" class="text-center text-sm text-[var(--fg-3)] py-8">加载支持的模型…</div>
 
         <template v-else>
@@ -215,11 +219,11 @@ async function save() {
           </div>
 
           <!-- read-only param summary, straight from the loaded catalog -->
-          <div v-if="entry" class="rounded-xl bg-[#f7f7f9] border border-[#e9e8ee] p-3.5 space-y-2.5">
+          <div v-if="entry" class="rounded-xl bg-[#f6f6f6] border border-[#e7e7e9] p-3.5 space-y-2.5">
             <div class="flex items-center gap-2">
               <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                     :class="isVideo ? 'bg-sky-500/10 text-sky-700'
-                                    : 'bg-violet-500/10 text-violet-700'">
+                                    : 'bg-[#111113] text-white'">
                 {{ isVideo ? '生视频' : (entry.type === 'text' ? '文本' : '生图') }}
               </span>
               <span class="text-[11px] text-[var(--fg-3)] capitalize">{{ entry.provider }}</span>
@@ -310,18 +314,23 @@ async function save() {
           </template>
 
           <p v-if="error" class="text-xs text-rose-600">{{ error }}</p>
-
-          <div class="flex justify-end gap-2 pt-1">
-            <button @click="emit('close')" class="btn-soft">取消</button>
-            <button @click="save" :disabled="saving || !entry" class="btn-primary">{{ saving ? '保存中…' : '保存' }}</button>
-          </div>
         </template>
+      </div>
+
+      <div v-if="!loading" class="px-5 py-3.5 border-t border-[#e7e7e9] bg-[#fafafa] flex justify-end gap-2 shrink-0">
+        <button @click="emit('close')" class="btn-soft">取消</button>
+        <button @click="save" :disabled="saving || !entry" class="btn-primary">{{ saving ? '保存中…' : '保存配置' }}</button>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: none; }
+}
+.drawer-in { animation: drawer-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .lbl {
   display: block;
   font-size: 0.72rem;
@@ -337,15 +346,14 @@ async function save() {
   font-size: 0.75rem; font-weight: 600;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   border-radius: 0.55rem;
-  color: #57555f;
-  background: #f3f3f5;
+  color: #4f4f55;
+  background: #f1f1f2;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.dur-chip:hover { color: #14131a; }
+.dur-chip:hover { color: #111113; }
 .dur-chip.on {
-  background: rgba(124, 58, 237, 0.1);
-  color: #6d28d9;
-  box-shadow: inset 0 0 0 1.5px #7c3aed;
+  background: #111113;
+  color: #fff;
 }
 
 /* read-only param chip */
@@ -356,8 +364,8 @@ async function save() {
   font-size: 0.68rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   border-radius: 0.4rem;
-  color: #57555f;
+  color: #4f4f55;
   background: #fff;
-  border: 1px solid #e9e8ee;
+  border: 1px solid #e7e7e9;
 }
 </style>
