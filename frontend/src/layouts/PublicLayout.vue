@@ -57,6 +57,7 @@ const displayName = computed(() => {
 const avatarChar = computed(() => Array.from(displayName.value)[0]?.toUpperCase() || '?')
 const currentLabel = computed(() => route.meta?.label || site.title || '首页')
 const isHome = computed(() => route.path === '/')
+const isFullBleed = computed(() => route.path === '/' || route.path === '/user')
 
 async function onLogout() {
   menuOpen.value = false
@@ -266,8 +267,8 @@ async function onLogout() {
     <div v-if="menuOpen" class="fixed inset-0 z-30" @click="menuOpen = false"></div>
 
     <!-- ===== Main content ===== -->
-    <main :class="['flex-1 min-w-0 relative z-10', isHome ? 'p-0' : 'px-4 py-5 md:px-7 md:py-6']">
-      <div :class="isHome ? '' : 'max-w-[1440px] mx-auto w-full'">
+    <main :class="['flex-1 min-w-0 relative z-10', isFullBleed ? 'p-0' : 'px-4 py-5 md:px-7 md:py-6']">
+      <div :class="isFullBleed ? '' : 'max-w-[1440px] mx-auto w-full'">
         <router-view v-slot="{ Component, route: viewRoute }">
           <component :is="Component" v-if="viewRoute.path === '/canvas'" />
           <transition v-else name="fade" mode="out-in">

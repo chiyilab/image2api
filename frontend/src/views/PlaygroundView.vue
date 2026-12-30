@@ -895,201 +895,114 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="theme-text studio-shell relative grid lg:grid-cols-[392px_minmax(0,1fr)] gap-6 xl:gap-7">
-    <!-- LEFT: controls — never locked. 生成 fires an independent task each click,
-         so several generations can run at once (concurrent). -->
-    <div class="studio-panel card relative p-5 md:p-6 space-y-4 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col self-start overflow-hidden">
-      <div class="studio-head">
-        <div class="flex items-center gap-2.5">
-          <span class="studio-mark"><Icon name="spark" class="w-3.5 h-3.5" /></span>
-          <div>
-            <div class="text-[15px] font-extrabold tracking-tight text-slate-950">创作工作台</div>
-            <div class="text-[11px] text-slate-400 mt-0.5">描述画面，微调参数，立即生成</div>
-          </div>
-        </div>
-        <div class="balance-pill" title="当前余额">
-          <Icon name="wallet" class="w-3.5 h-3.5" />
-          <span>{{ creditsLabel }}</span>
-        </div>
-      </div>
-
-      <!-- mode switch -->
-      <div class="mode-switch studio-segment grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl">
-        <button @click="setMode('image')" type="button"
-                class="segment-btn rounded-xl py-2 text-sm font-semibold transition-all disabled:cursor-not-allowed"
-                :class="mode === 'image' ? 'mode-on' : 'text-slate-500 hover:text-slate-800'">
-          <Icon name="files" class="w-4 h-4 inline -mt-0.5" /> 生图
+  <section class="studio-v3 bg-[#f7f7f9] text-[#14131a] flex flex-col lg:flex-row lg:h-screen lg:overflow-hidden">
+    <!-- 左侧控制台：固定 348px 白色停靠面板 -->
+    <aside class="studio-sidebar bg-white lg:w-[348px] lg:shrink-0 lg:h-full lg:border-r lg:border-[#e9e8ee] lg:px-[18px] lg:py-4 flex flex-col m-3 lg:m-0 p-4 rounded-[14px] lg:rounded-none border border-[#e9e8ee] lg:border-t-0 lg:border-b-0 lg:border-l-0">
+      <!-- 模式切换 -->
+      <div class="v3-seg shrink-0">
+        <button @click="setMode('image')" type="button" class="v3-seg-btn" :class="{ on: mode === 'image' }">
+          <Icon name="files" class="w-4 h-4" /> 生图
         </button>
-        <button @click="setMode('video')" type="button"
-                class="segment-btn rounded-xl py-2 text-sm font-semibold transition-all disabled:cursor-not-allowed"
-                :class="mode === 'video' ? 'mode-on' : 'text-slate-500 hover:text-slate-800'">
-          <Icon name="video" class="w-4 h-4 inline -mt-0.5" /> 生视频
+        <button @click="setMode('video')" type="button" class="v3-seg-btn" :class="{ on: mode === 'video' }">
+          <Icon name="video" class="w-4 h-4" /> 生视频
         </button>
       </div>
 
-      <div class="studio-controls space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
-        <!-- model -->
+      <!-- 表单参数区 -->
+      <div class="studio-scroll flex-1 min-h-0 lg:overflow-y-auto mt-3.5 space-y-3.5 lg:pr-0.5">
+        <!-- 模型 -->
         <div>
-          <label class="studio-label">模型</label>
+          <label class="v3-label">模型</label>
           <SelectMenu v-if="models.length" :model-value="modelId" @update:model-value="selectModel"
                       :options="modelOptions" placeholder="选择模型" mono />
-          <div v-else class="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-400 text-center">
+          <div v-else class="rounded-[10px] border border-dashed border-[#d8d6e0] px-3 py-3.5 text-xs text-[#918f9a] text-center">
             还没有可用的{{ mode === 'video' ? '视频' : '图像' }}模型 ·
-            <router-link to="/admin/models" class="text-slate-700 underline">去添加</router-link>
+            <router-link to="/admin/models" class="text-[#6d28d9] font-semibold hover:underline">去添加</router-link>
           </div>
         </div>
 
-        <!-- prompt -->
+        <!-- 提示词 -->
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <label class="studio-label !mb-0">提示词</label>
+            <label class="v3-label !mb-0">提示词</label>
             <div class="flex items-center gap-2">
               <button v-if="prompt.trim()" type="button" @click="prompt = ''"
-                      class="text-[11px] font-medium text-slate-400 hover:text-violet-600 transition-colors">
+                      class="text-[11px] font-medium text-[#918f9a] hover:text-[#7c3aed] transition-colors">
                 清空
               </button>
-              <span class="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-violet-500">{{ prompt.length }}</span>
+              <span class="text-[11px] font-semibold tabular-nums text-[#918f9a]">{{ prompt.length }}</span>
             </div>
           </div>
-          <div class="prompt-shell">
-            <textarea v-model="prompt" rows="4" @keydown="onPromptKeydown"
-                      class="field prompt-input resize-none disabled:opacity-60 disabled:cursor-not-allowed"
-                      placeholder="描述想要的画面…如：黄昏时分,金色麦田里奔跑的金毛猎犬,电影感（Ctrl/⌘+Enter 生成）"></textarea>
-          </div>
+          <textarea v-model="prompt" :rows="mode === 'video' ? 3 : 4" @keydown="onPromptKeydown"
+                    class="v3-in resize-none" :class="mode === 'video' ? 'min-h-[78px]' : 'min-h-[100px]'"
+                    placeholder="描述想要的画面…如：黄昏时分，金色麦田里奔跑的金毛猎犬，电影感"></textarea>
         </div>
 
-        <!-- ratio + res + duration. Single-option controls are hidden — the
-             value is still set from the model's defaults and sent to the API,
-             so the user doesn't have to acknowledge a choice they don't have. -->
-        <div v-if="ratios.length > 0 && showRatio">
-          <label class="studio-label">比例</label>
-          <div class="flex flex-wrap gap-1.5">
-            <button v-for="r in ratios" :key="r" type="button" @click="ratio = r"
-                    class="studio-chip ratio-chip inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    :class="ratio === r ? 'chip-on' : ''">
-              <span class="ratio-glyph" :style="ratioStyle(r)" aria-hidden="true"></span>
-              <span>{{ r }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div v-if="resolutions.length > 0">
-          <label class="studio-label">{{ mode === 'video' ? '分辨率' : '画质' }}</label>
-          <div class="flex flex-wrap gap-1.5">
-            <button v-for="r in resolutions" :key="r" type="button" @click="resolution = r"
-                    class="studio-chip rounded-xl px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    :class="resolution === r ? 'chip-on' : ''">
-              {{ r }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 去AI特征 (image only): opt-in post-processing with a per-tier surcharge -->
-        <div v-if="mode === 'image' && deaiEnabled" class="flex items-center justify-between">
-          <label class="text-xs font-medium text-slate-500">
-            去AI特征
-            <span class="text-slate-400 font-normal">(+{{ deaiSurcharge }} 积分)</span>
-          </label>
-          <button type="button" role="switch" :aria-checked="deai" @click="deai = !deai"
-                  class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
-                  :class="deai ? 'chip-on' : 'bg-slate-200'">
-            <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
-                  :class="deai ? 'translate-x-[18px]' : 'translate-x-0.5'"></span>
-          </button>
-        </div>
-
-        <!-- 连续时长（range 规格）滑杆 -->
-        <div v-if="durIsRange && secsRange">
-          <div class="flex items-center justify-between mb-2">
-            <label class="studio-label !mb-0" for="dur-range-input">时长</label>
-            <span class="dur-value">{{ secs }}<span class="text-[11px] font-semibold opacity-75 ml-0.5">秒</span></span>
-          </div>
-          <input id="dur-range-input" type="range" v-model.number="secs" :min="secsRange.min" :max="secsRange.max" step="1"
-                 class="dur-slider" :style="{ '--pct': ((secs - secsRange.min) / Math.max(1, secsRange.max - secsRange.min)) * 100 + '%' }"
-                 :aria-valuetext="secs + '秒'" />
-          <div class="flex justify-between text-[11px] text-[var(--fg-3)] tabular-nums mt-1.5"><span>{{ secsRange.min }}s</span><span>{{ secsRange.max }}s</span></div>
-        </div>
-        <div v-if="mode === 'video' && durations.length > 0 && !durIsRange">
-          <label class="studio-label">时长</label>
-          <div class="flex flex-wrap gap-1.5">
-            <button v-for="d in durations" :key="d" type="button" @click="duration = d"
-                    class="studio-chip rounded-xl px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    :class="duration === d ? 'chip-on' : ''">
-              {{ d }}
-            </button>
-          </div>
-        </div>
-
-        <!-- reference images -->
+        <!-- 参考图 / 首尾帧 -->
         <div v-if="maxRefs > 0">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label class="studio-label !mb-0">
+            <label class="v3-label !mb-0">
               {{ refMode === 'frame' && mode === 'video' ? '首尾帧' : '参考图' }}
-              <span class="text-slate-400 font-normal">
-                (最多 {{ maxRefs }} 张{{ supportsMediaRefs && refMode !== 'frame' && mode === 'video' ? ` · ${refKindsLabel}` : '' }}{{ refMode === 'frame' && mode === 'video' ? (maxRefs >= 2 ? ' · 首帧/末帧' : ' · 首帧') : '' }} · ≤20MB)
+              <span class="text-[#918f9a] font-normal">
+                (最多 {{ maxRefs }} 张{{ supportsMediaRefs && refMode !== 'frame' && mode === 'video' ? ` · ${refKindsLabel}` : '' }}{{ refMode === 'frame' && mode === 'video' ? (maxRefs >= 2 ? ' · 首帧/末帧' : ' · 首帧') : '' }})
               </span>
               <span v-if="refsRequired" class="text-rose-500">*</span>
             </label>
             <button v-if="refImages.length" type="button" @click="clearRefs"
-                    class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition-colors shrink-0">
+                    class="text-[11px] font-medium text-[#918f9a] hover:text-rose-500 transition-colors shrink-0">
               清空
             </button>
           </div>
-          <!-- 参考图 / 首尾帧 分段切换 — 仅两种模式都支持时显示，单独一行 -->
-          <div v-if="supportsBoth" class="inline-flex p-0.5 mb-2 rounded-lg bg-slate-100 gap-0.5">
+          <!-- 参考图 / 首尾帧 分段切换 -->
+          <div v-if="supportsBoth" class="v3-seg-sm mb-2">
             <button v-for="opt in [{ v: 'asset', label: '参考图' }, { v: 'frame', label: '首尾帧' }]" :key="opt.v"
                     type="button" @click="if ((refMode === 'frame' ? 'frame' : 'asset') !== opt.v) { refMode = opt.v; clearRefs() }"
-                    class="rounded-md px-3 py-1 text-[11px] font-medium transition-colors"
-                    :class="(refMode === 'frame' ? 'frame' : 'asset') === opt.v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'">
+                    class="v3-seg-sm-btn"
+                    :class="(refMode === 'frame' ? 'frame' : 'asset') === opt.v ? 'on' : ''">
               {{ opt.label }}
             </button>
           </div>
-          <div class="flex gap-2 flex-wrap items-start rounded-lg transition-colors"
+          <div class="flex gap-2 flex-wrap items-center rounded-[12px] transition-colors"
                :class="dragOver ? 'ring-2 ring-violet-400 ring-offset-2 bg-violet-50/60' : ''"
                @drop="onDrop" @dragover="onDragOver" @dragleave="onDragLeave">
             <div v-for="(img, i) in tileRefs" :key="img.mediaUrl || img.url || img.name + i"
-                 class="relative w-20 h-20 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 transition-all">
-              <!-- 图片预览 -->
+                 class="relative w-[62px] h-[62px] rounded-[12px] overflow-hidden border border-[#e9e8ee] bg-[#f3f3f5] shrink-0">
               <img v-if="!img.fileType || img.fileType === 'image'" :src="img.thumb || img.dataUrl || img.url" class="w-full h-full object-cover" />
-              <!-- 视频预览：首帧缩略图 + "视频"角标，无缩略图时退回图标 -->
               <template v-else-if="img.fileType === 'video'">
                 <img v-if="img.thumb" :src="img.thumb" class="w-full h-full object-cover" />
                 <div v-else class="w-full h-full grid place-items-center bg-slate-800 text-white">
-                  <Icon name="video" class="w-6 h-6 opacity-80" />
+                  <Icon name="video" class="w-5 h-5 opacity-80" />
                 </div>
-                <span class="absolute top-1 left-1 rounded bg-slate-900/70 text-white text-[9px] px-1 py-0.5">
-                  视频
-                </span>
+                <span class="absolute top-1 left-1 rounded bg-slate-900/70 text-white text-[9px] px-1 py-px">视频</span>
               </template>
               <button type="button" @click="removeRef(img)"
-                      class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/70 text-white hover:bg-rose-500 grid place-items-center disabled:opacity-40 disabled:cursor-not-allowed">
-                <Icon name="close" class="w-3 h-3" />
+                      class="absolute top-1 right-1 w-4 h-4 rounded-full bg-black/60 text-white hover:bg-rose-500 grid place-items-center">
+                <Icon name="close" class="w-2.5 h-2.5" />
               </button>
               <div v-if="refMode === 'frame' && mode === 'video' && maxRefs >= 2"
-                   class="absolute bottom-0 inset-x-0 text-[10px] text-white bg-slate-900/60 text-center py-0.5">
+                   class="absolute bottom-0 inset-x-0 text-[9px] text-white bg-black/60 text-center py-0.5">
                 {{ i === 0 ? '首帧' : (i === 1 ? '末帧' : '') }}
               </div>
             </div>
             <button v-if="refImages.length < maxRefs" type="button" @click="openPicker"
-                    class="upload-tile w-20 h-20 rounded-xl border-2 border-dashed border-slate-200 text-slate-400 hover:text-violet-600 hover:bg-violet-50/60 hover:border-violet-300 grid place-items-center transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                    :title="dragOver ? '松开以添加' : '点击或拖拽图片到此'">
-              <Icon :name="dragOver ? 'download' : 'plus'" class="w-5 h-5" />
+                    class="v3-drop" :title="dragOver ? '松开以添加' : '点击或拖拽图片到此'">
+              <Icon :name="dragOver ? 'download' : 'plus'" class="w-[18px] h-[18px]" />
             </button>
           </div>
-          <!-- 音频：单独一行可播放条 -->
+          <!-- 音频：可播放条 -->
           <div v-if="audioRefs.length" class="mt-2 space-y-1.5">
             <div v-for="a in audioRefs" :key="a.mediaUrl"
-                 class="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                 class="flex items-center gap-2 rounded-[10px] border border-[#e9e8ee] bg-[#f7f7f9] px-2.5 py-1.5">
               <button type="button" @click="toggleAudio(a)" :title="playingAudio === a ? '暂停' : '播放'"
-                      class="w-7 h-7 shrink-0 rounded-full grid place-items-center transition-colors"
-                      :class="playingAudio === a ? 'chip-on' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'">
+                      class="w-6 h-6 shrink-0 rounded-full grid place-items-center transition-colors"
+                      :class="playingAudio === a ? 'bg-[#7c3aed] text-white' : 'bg-[#e9e8ee] text-[#57555f] hover:bg-[#dddce3]'">
                 <Icon :name="playingAudio === a ? 'pause' : 'play'" class="w-3 h-3" />
               </button>
-              <Icon name="music" class="w-3.5 h-3.5 shrink-0 text-slate-400" />
-              <span class="flex-1 min-w-0 truncate text-xs text-slate-600">{{ a.name }}</span>
-              <span v-if="fmtDur(a.duration)" class="text-[10px] tabular-nums text-slate-400 shrink-0">{{ fmtDur(a.duration) }}</span>
+              <Icon name="music" class="w-3.5 h-3.5 shrink-0 text-[#918f9a]" />
+              <span class="flex-1 min-w-0 truncate text-xs text-[#57555f]">{{ a.name }}</span>
+              <span v-if="fmtDur(a.duration)" class="text-[10px] tabular-nums text-[#918f9a] shrink-0">{{ fmtDur(a.duration) }}</span>
               <button type="button" @click="removeRef(a)" title="移除"
-                      class="w-5 h-5 shrink-0 rounded-full text-slate-400 hover:text-rose-500 grid place-items-center">
+                      class="w-5 h-5 shrink-0 rounded-full text-[#918f9a] hover:text-rose-500 grid place-items-center">
                 <Icon name="close" class="w-3 h-3" />
               </button>
             </div>
@@ -1097,220 +1010,251 @@ onUnmounted(() => {
           <input ref="fileInput" type="file" :accept="fileAccept" multiple class="hidden" @change="onFiles" />
         </div>
 
-        <!-- 生图张数 1–4 (image only) — each is a separate concurrent generation. -->
-        <div v-if="mode === 'image'">
-          <label class="studio-label">张数</label>
-          <div class="flex gap-1.5">
-            <button v-for="n in [1, 2, 3, 4]" :key="n" type="button" @click="count = n"
-                    class="studio-chip flex-1 rounded-xl py-1.5 text-xs font-semibold transition-all"
-                    :class="count === n ? 'chip-on' : ''">
-              {{ n }}
+        <!-- 比例 -->
+        <div v-if="ratios.length > 0 && showRatio">
+          <label class="v3-label">比例</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button v-for="r in ratios" :key="r" type="button" @click="ratio = r"
+                    class="v3-opt" :class="{ on: ratio === r }">
+              <span class="ratio-glyph" :style="ratioStyle(r)" aria-hidden="true"></span>
+              <span>{{ r }}</span>
             </button>
           </div>
         </div>
+
+        <!-- 生图模式：画质 + 张数 并排 -->
+        <div v-if="mode === 'image'" class="flex items-start gap-[14px]">
+          <div v-if="resolutions.length > 0" class="flex-1 min-w-0">
+            <label class="v3-label">画质</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button v-for="r in resolutions" :key="r" type="button" @click="resolution = r"
+                      class="v3-opt" :class="{ on: resolution === r }">
+                {{ r }}
+              </button>
+            </div>
+          </div>
+          <div class="shrink-0">
+            <label class="v3-label">张数</label>
+            <div class="flex gap-1">
+              <button v-for="n in [1, 2, 3, 4]" :key="n" type="button" @click="count = n"
+                      class="v3-opt v3-opt-num" :class="{ on: count === n }">
+                {{ n }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 视频模式：分辨率 + 时长 -->
+        <div v-if="mode === 'video' && resolutions.length > 0">
+          <label class="v3-label">分辨率</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button v-for="r in resolutions" :key="r" type="button" @click="resolution = r"
+                    class="v3-opt" :class="{ on: resolution === r }">
+              {{ r }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="durIsRange && secsRange">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="v3-label !mb-0" for="dur-range-input">时长</label>
+            <span class="text-[12.5px] font-bold tabular-nums text-[#6d28d9]">{{ secs }} 秒</span>
+          </div>
+          <input id="dur-range-input" type="range" v-model.number="secs" :min="secsRange.min" :max="secsRange.max" step="1"
+                 class="dur-slider" :style="{ '--pct': ((secs - secsRange.min) / Math.max(1, secsRange.max - secsRange.min)) * 100 + '%' }"
+                 :aria-valuetext="secs + '秒'" />
+          <div class="flex justify-between text-[11px] text-[#918f9a] tabular-nums mt-1">
+            <span>{{ secsRange.min }}s</span><span>{{ secsRange.max }}s</span>
+          </div>
+        </div>
+        <div v-if="mode === 'video' && durations.length > 0 && !durIsRange">
+          <label class="v3-label">时长</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button v-for="d in durations" :key="d" type="button" @click="duration = d"
+                    class="v3-opt" :class="{ on: duration === d }">
+              {{ d }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 去AI特征 -->
+        <div v-if="mode === 'image' && deaiEnabled" class="flex items-center justify-between pt-0.5">
+          <label class="text-[12.5px] font-semibold text-[#57555f] cursor-pointer" @click="deai = !deai">
+            去AI特征 <span class="text-[#918f9a] font-normal">(+{{ deaiSurcharge }} 积分)</span>
+          </label>
+          <button type="button" role="switch" :aria-checked="deai" @click="deai = !deai"
+                  class="v3-switch" :class="{ on: deai }">
+            <span class="v3-switch-knob"></span>
+          </button>
+        </div>
       </div>
 
-      <button @click="run" :disabled="!models.length || price == null || !canAfford"
-              class="btn-primary generate-btn w-full !py-3 flex items-center justify-center gap-2 leading-none">
-        <Icon name="spark" class="w-4 h-4 shrink-0" />
-        <span class="leading-none">生成<span v-if="batchCount > 1"> {{ batchCount }} 张</span></span>
-        <span v-if="price != null" class="generate-cost text-xs tabular-nums leading-none">{{ batchCount > 1 ? pointsLabel(price * batchCount) : priceLabel }}</span>
-        <span v-if="price != null && !canAfford" class="text-xs text-rose-200 leading-none">积分不足</span>
-      </button>
+      <!-- 底部生成按钮 -->
+      <div class="studio-footer sticky bottom-0 z-20 bg-white/95 backdrop-blur border-t border-[#e9e8ee] -mx-4 px-4 py-3 mt-4 rounded-b-[14px] lg:static lg:bg-transparent lg:backdrop-blur-none lg:border-0 lg:mx-0 lg:px-0 lg:pt-3 lg:pb-0 lg:mt-auto lg:rounded-none shrink-0">
+        <button @click="run" :disabled="!models.length || price == null || !canAfford" class="v3-cta">
+          <Icon name="spark" class="w-4 h-4 shrink-0" />
+          <span>生成<span v-if="batchCount > 1"> {{ batchCount }} 张</span></span>
+          <span v-if="price != null" class="opacity-90 font-semibold tabular-nums">· {{ batchCount > 1 ? pointsLabel(price * batchCount) : priceLabel }}</span>
+          <span v-if="price != null && !canAfford" class="text-xs text-rose-200 ml-1">积分不足</span>
+        </button>
 
-      <div v-if="price != null && !canAfford" class="flex items-center justify-between text-xs px-1">
-        <span class="text-rose-500">当前余额 {{ creditsLabel }}，还差 {{ pointsLabel(price * batchCount - credits) }}</span>
-        <router-link to="/settings" class="font-bold text-violet-600 hover:underline">去充值 →</router-link>
+        <div v-if="price != null && !canAfford" class="flex items-center justify-between text-xs mt-2 px-0.5">
+          <span class="text-rose-500">余额 {{ creditsLabel }}，还差 {{ pointsLabel(price * batchCount - credits) }}</span>
+          <router-link to="/settings" class="font-bold text-[#6d28d9] hover:underline">去充值 →</router-link>
+        </div>
+
+        <p v-if="error" class="text-xs text-rose-500 mt-1.5 break-all">{{ error }}</p>
       </div>
+    </aside>
 
-      <!-- Validation / upload errors (model/prompt/ref/price/credits/oversized
-           image). The `error` ref had no render target before, so these messages
-           were silently swallowed. -->
-      <p v-if="error" class="text-xs text-rose-500 break-all">{{ error }}</p>
-
-    </div>
-
-    <!-- RIGHT: 大图预览 + 缩略图条(最近 5 张)。点缩略图/箭头/键盘 ←→ 切换焦点;
-         大图点击仍开 Lightbox,小图 hover 保留下载/参考/删除操作。 -->
-    <div class="min-w-0">
+    <!-- 右侧舞台：预览 + 操作条 + 缩略图条 / 空状态 -->
+    <div class="flex-1 min-w-0 px-3 pb-5 lg:p-6 flex flex-col lg:h-full lg:overflow-hidden">
       <template v-if="displayItems.length">
-        <div class="stage-bar">
-          <div class="flex items-center gap-2.5">
-            <span class="stage-bar-dot"></span>
-            <span class="stage-bar-title">作品预览</span>
-            <span class="stage-count tabular-nums">{{ focusIdx + 1 }} / {{ displayItems.length }}</span>
-          </div>
-          <div v-if="focused && focused.status === 'done' && focused.url" class="flex items-center gap-1.5 flex-wrap">
-            <button v-if="focused.kind !== 'video'" type="button" class="stage-act" @click="copyImage(focused.url)" title="复制图片">
-              <Icon name="copy" class="w-3.5 h-3.5" /> 复制图
-            </button>
-            <button v-if="focused.kind === 'video' ? (refMode === 'frame' && maxRefs > 0) : (maxRefs > 0)"
-                    type="button" class="stage-act"
-                    @click="focused.kind === 'video' ? useVideoFrame(focused) : useAsRef(focused)"
-                    :title="focused.kind === 'video' ? '把末帧设为首帧' : '加入参考图'">
-              <Icon name="plus" class="w-3.5 h-3.5" /> {{ focused.kind === 'video' ? '末帧作首帧' : '作参考图' }}
-            </button>
-            <button v-if="focused.prompt" type="button" class="stage-act" @click="copyPrompt(focused)" title="复制提示词">
-              <Icon name="copy" class="w-3.5 h-3.5" /> 提示词
-            </button>
-            <a :href="focused.url" :download="(focused.url || '').split('/').pop()" class="stage-act" title="下载">
-              <Icon name="download" class="w-3.5 h-3.5" /> 下载
-            </a>
-            <button v-if="focused.kind !== 'video'" type="button" class="stage-act" @click="lightbox = focused" title="放大查看">
-              <Icon name="image" class="w-3.5 h-3.5" /> 放大
-            </button>
-            <button type="button" class="stage-act stage-act--danger" @click="deleteItem(focused)" title="删除作品">
-              <Icon name="trash" class="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <!-- 大图预览区:黑底 contain,各种比例不裁切 -->
-        <div class="group/stage stage-frame relative rounded-[24px] overflow-hidden bg-[#08060f] aspect-video">
+        <!-- 主预览容器 -->
+        <div class="group/stage relative rounded-[18px] overflow-hidden bg-[#eeeef2] border border-[#e9e8ee] h-[380px] sm:h-[460px] lg:h-auto lg:flex-1 lg:min-h-0">
           <template v-if="focused">
-            <!-- done: image / video -->
             <template v-if="focused.status === 'done' && focused.url">
-              <!-- 环境光 backdrop:同图缩略图放大模糊,填满黑边 -->
-              <img :key="'amb-' + focused.id" :src="serverThumb(focused.url)" alt="" aria-hidden="true"
-                   class="absolute inset-0 w-full h-full object-cover scale-[1.45] blur-[42px] brightness-[.45] saturate-[1.5] pointer-events-none select-none" />
               <video v-if="focused.kind === 'video'" :key="focused.id" :src="focused.url" controls muted loop
-                     class="absolute inset-0 w-full h-full object-contain z-[1] stage-in"></video>
+                     class="w-full h-full object-contain stage-in"></video>
               <img v-else :key="focused.id" :src="focused.url" alt="" @click="lightbox = focused" title="点击放大"
-                   class="absolute inset-0 w-full h-full object-contain z-[1] cursor-zoom-in stage-in" />
+                   class="w-full h-full object-contain cursor-zoom-in stage-in" />
               <span v-if="focused.kind === 'video'"
-                    class="absolute top-2.5 left-2.5 rounded-full bg-black/35 backdrop-blur-md ring-1 ring-white/15 text-[#fafafa] text-[10px] px-2.5 py-1 pointer-events-none z-[2]">
+                    class="absolute top-3 left-3 rounded-full bg-black/55 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-0.5 pointer-events-none">
                 视频
               </span>
             </template>
-            <!-- pending / running -->
-            <div v-else-if="focused.status === 'pending' || focused.status === 'running'"
-                 class="absolute inset-0 grid place-items-center text-slate-400 text-xs px-6 text-center">
-              <div class="flex flex-col items-center gap-2">
-                <span class="w-10 h-10 rounded-xl bg-white/10 grid place-items-center animate-pulse"><Icon name="spark" class="w-4 h-4" /></span>
-                {{ focused.kind === 'video' ? '生成视频中…' : '生成中…' }}
-                <span class="text-[10px] text-slate-400/80 line-clamp-1 max-w-full">{{ focused.prompt }}</span>
-              </div>
-            </div>
-            <!-- failed -->
-            <div v-else class="absolute inset-0 grid place-items-center text-rose-500 text-xs px-6 text-center">
-              <div>
-                <Icon name="close" class="w-6 h-6 mx-auto mb-1 opacity-60" />
-                <div>生成失败</div>
-                <div v-if="focused.error" class="text-[10px] text-rose-400 line-clamp-2 mt-1">{{ focused.error }}</div>
-              </div>
-            </div>
-            <!-- 图内信息层:底部渐变 + prompt/参数(仅完成态) -->
-            <template v-if="focused.status === 'done' && focused.url">
-              <div class="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none z-[2]"></div>
-              <div class="absolute inset-x-0 bottom-0 p-4 z-[2] pointer-events-none">
-                <div class="text-[13.5px] leading-snug font-semibold text-[#fafafa] line-clamp-2 [text-shadow:0_1px_4px_rgb(0_0_0/0.55)]"
-                     :class="focused.prompt ? 'pointer-events-auto cursor-pointer' : ''"
-                     :title="focused.prompt ? '点击复制提示词' : ''"
-                     @click.stop="copyPrompt(focused)">{{ focused.prompt }}</div>
-                <div class="text-[10px] mt-1.5 tracking-[0.14em] text-[#d4d4d8] truncate [text-shadow:0_1px_3px_rgb(0_0_0/0.6)]">
-                  {{ focused.model }}<span v-if="focused.deai"> · 去AI</span><span v-if="focused.ratio"> · {{ focused.ratio }}</span><span v-if="focused.resolution"> · {{ focused.resolution }}</span><span v-if="focused.elapsed_ms"> · {{ (focused.elapsed_ms / 1000).toFixed(1) }}s</span>
-                </div>
-              </div>
-            </template>
 
-            <!-- 左右切换:hover 显现 -->
+            <div v-else-if="focused.status === 'pending' || focused.status === 'running'"
+                 class="w-full h-full flex flex-col items-center justify-center text-center px-6 gap-2.5">
+              <span class="w-12 h-12 rounded-[14px] bg-white border border-[#e9e8ee] text-[#7c3aed] grid place-items-center shadow-sm animate-pulse">
+                <Icon name="spark" class="w-5 h-5" />
+              </span>
+              <div class="text-sm font-semibold text-[#14131a]">{{ focused.kind === 'video' ? '生成视频中…' : '生成中…' }}</div>
+              <div v-if="focused.prompt" class="text-xs text-[#918f9a] line-clamp-1 max-w-md">{{ focused.prompt }}</div>
+            </div>
+
+            <div v-else class="w-full h-full flex flex-col items-center justify-center text-center px-6 gap-1.5">
+              <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-500 grid place-items-center mb-1">
+                <Icon name="close" class="w-5 h-5" />
+              </div>
+              <div class="text-sm font-semibold text-rose-600">生成失败</div>
+              <div v-if="focused.error" class="text-xs text-rose-500/90 line-clamp-2 max-w-md">{{ focused.error }}</div>
+            </div>
+
+            <!-- 左右切换箭头 -->
             <template v-if="displayItems.length > 1">
               <button type="button" @click="focusStep(-1)" :disabled="focusIdx <= 0" title="上一张"
-                      class="absolute left-3 top-1/2 -translate-y-1/2 z-[3] w-10 h-10 rounded-full bg-black/30 backdrop-blur-md ring-1 ring-white/20 text-[#fafafa] grid place-items-center
-                             opacity-50 group-hover/stage:opacity-100 transition-all duration-200 hover:bg-black/55 hover:scale-105 active:scale-95 disabled:!opacity-0">
+                      class="v3-nav-arrow left-3">
                 <Icon name="back" class="w-4 h-4" />
               </button>
               <button type="button" @click="focusStep(1)" :disabled="focusIdx >= displayItems.length - 1" title="下一张"
-                      class="absolute right-3 top-1/2 -translate-y-1/2 z-[3] w-10 h-10 rounded-full bg-black/30 backdrop-blur-md ring-1 ring-white/20 text-[#fafafa] grid place-items-center
-                             opacity-50 group-hover/stage:opacity-100 transition-all duration-200 hover:bg-black/55 hover:scale-105 active:scale-95 disabled:!opacity-0">
+                      class="v3-nav-arrow right-3">
                 <Icon name="back" class="w-4 h-4 rotate-180" />
               </button>
             </template>
           </template>
         </div>
 
-        <!-- 缩略图条:固定 5 个一屏,无滚动条,焦点高亮 -->
-        <div class="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-5 px-0.5">
+        <!-- 预览下方：操作按钮组 + 模型元信息 -->
+        <div class="mt-3 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <template v-if="focused && focused.status === 'done' && focused.url">
+              <a :href="focused.url" :download="(focused.url || '').split('/').pop()" class="v3-btn2">
+                <Icon name="download" class="w-3.5 h-3.5" /> 下载
+              </a>
+              <button v-if="focused.kind === 'video' ? (refMode === 'frame' && maxRefs > 0) : (maxRefs > 0)"
+                      type="button" class="v3-btn2"
+                      @click="focused.kind === 'video' ? useVideoFrame(focused) : useAsRef(focused)">
+                <Icon name="plus" class="w-3.5 h-3.5" /> {{ focused.kind === 'video' ? '末帧作首帧' : '作参考图' }}
+              </button>
+              <button v-if="focused.prompt" type="button" class="v3-btn2" @click="copyPrompt(focused)">
+                <Icon name="copy" class="w-3.5 h-3.5" /> 复制提示词
+              </button>
+              <button v-if="focused.kind !== 'video'" type="button" class="v3-btn2" @click="copyImage(focused.url)">
+                <Icon name="copy" class="w-3.5 h-3.5" /> 复制图
+              </button>
+              <button v-if="focused.kind !== 'video'" type="button" class="v3-btn2" @click="lightbox = focused">
+                <Icon name="image" class="w-3.5 h-3.5" /> 放大
+              </button>
+              <button type="button" class="v3-btn2 v3-btn2-danger" @click="deleteItem(focused)" title="删除作品">
+                <Icon name="trash" class="w-3.5 h-3.5" /> 删除
+              </button>
+            </template>
+          </div>
+
+          <div v-if="focused" class="flex items-center gap-2 text-[12px] text-[#918f9a] min-w-0 ml-auto">
+            <span v-if="focused.prompt" @click="copyPrompt(focused)" title="点击复制提示词"
+                  class="hidden xl:inline truncate max-w-[260px] text-[#57555f] hover:text-[#6d28d9] cursor-pointer">
+              {{ focused.prompt }}
+            </span>
+            <span v-if="focused.prompt" class="hidden xl:inline text-[#d8d6e0]">·</span>
+            <span class="truncate">
+              {{ focused.model }}<span v-if="focused.deai"> · 去AI</span><span v-if="focused.ratio"> · {{ focused.ratio }}</span><span v-if="focused.resolution"> · {{ focused.resolution }}</span><span v-if="focused.elapsed_ms"> · {{ (focused.elapsed_ms / 1000).toFixed(1) }}s</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 缩略图条（72×72 方块，紫色选中描边） -->
+        <div class="mt-3 flex items-center gap-2.5 overflow-x-auto pb-0.5 shrink-0">
           <div v-for="(item, i) in displayItems" :key="item.id" @click="focusIdx = i"
-               class="thumb-card group relative min-w-0 aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-               :class="i === focusIdx ? 'thumb-on opacity-100' : 'opacity-60 hover:opacity-100'">
+               class="v3-thumb group" :class="{ on: i === focusIdx }">
             <template v-if="item.status === 'done' && item.url">
               <div v-if="item.kind === 'video' && !thumbFail[item.id]"
                    :style="{ backgroundImage: `url(${item.url}.thumb.jpg)` }"
-                   class="absolute inset-0 w-full h-full bg-cover bg-center">
+                   class="w-full h-full bg-cover bg-center">
                 <img :src="item.url + '.thumb.jpg'" class="hidden" @error="thumbFail[item.id] = true" />
               </div>
               <video v-else-if="item.kind === 'video'" :src="item.url" muted preload="metadata"
-                     class="absolute inset-0 w-full h-full object-cover" />
-              <div v-else :style="{ backgroundImage: `url(${item.url}.thumb.jpg)` }"
-                   class="absolute inset-0 w-full h-full bg-cover bg-center"></div>
+                     class="w-full h-full object-cover" />
+              <img v-else :src="serverThumb(item.url)" @error="($event.target).src = item.url"
+                   class="w-full h-full object-cover" alt="" />
               <span v-if="item.kind === 'video'"
-                    class="absolute top-1 left-1 rounded bg-black/55 text-[#fafafa] text-[8px] px-1 py-px pointer-events-none">视频</span>
+                    class="absolute top-1 left-1 rounded bg-black/55 text-white text-[8px] px-1 py-px pointer-events-none">视频</span>
               <!-- hover 迷你操作 -->
-              <div class="absolute inset-x-0 bottom-0 flex justify-center gap-1 pb-1.5 pt-4 bg-gradient-to-t from-black/60 to-transparent
-                          opacity-0 group-hover:opacity-100 transition-opacity" @click.stop>
-                <button v-if="item.kind !== 'video'" @click.stop.prevent="copyImage(item.url)" title="复制图片"
-                        class="thumb-action w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
-                  <Icon name="copy" class="w-2.5 h-2.5" />
-                </button>
-                <a :href="item.url" :download="(item.url || '').split('/').pop()" @click.stop title="下载"
-                   class="thumb-action w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
+              <div class="v3-thumb-acts" @click.stop>
+                <a :href="item.url" :download="(item.url || '').split('/').pop()" @click.stop title="下载" class="v3-thumb-act">
                   <Icon name="download" class="w-2.5 h-2.5" />
                 </a>
                 <button v-if="item.kind === 'video' ? (refMode === 'frame' && maxRefs > 0) : (maxRefs > 0)"
                         @click.stop="item.kind === 'video' ? useVideoFrame(item) : useAsRef(item)"
-                        :title="item.kind === 'video' ? '把末帧设为首帧' : '作为参考图'"
-                        class="thumb-action w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
+                        :title="item.kind === 'video' ? '把末帧设为首帧' : '作参考图'" class="v3-thumb-act">
                   <Icon name="plus" class="w-2.5 h-2.5" />
                 </button>
-                <button @click.stop.prevent="deleteItem(item)" title="删除"
-                        class="thumb-action thumb-action-danger w-5 h-5 rounded-lg backdrop-blur-md grid place-items-center">
+                <button @click.stop.prevent="deleteItem(item)" title="删除" class="v3-thumb-act v3-thumb-act-danger">
                   <Icon name="trash" class="w-2.5 h-2.5" />
                 </button>
               </div>
             </template>
-            <!-- pending / running -->
             <div v-else-if="item.status === 'pending' || item.status === 'running'"
-                 class="absolute inset-0 grid place-items-center">
-              <span class="w-5 h-5 rounded-md bg-white grid place-items-center animate-pulse shadow-sm"><Icon name="spark" class="w-2.5 h-2.5 text-slate-400" /></span>
+                 class="w-full h-full grid place-items-center bg-white">
+              <Icon name="spark" class="w-3.5 h-3.5 text-[#7c3aed] animate-pulse" />
             </div>
-            <!-- failed -->
-            <div v-else class="absolute inset-0 grid place-items-center bg-rose-50">
-              <Icon name="close" class="w-4 h-4 text-rose-400" />
+            <div v-else class="w-full h-full grid place-items-center bg-rose-50 text-rose-400">
+              <Icon name="close" class="w-4 h-4" />
             </div>
-          </div>
-          <div v-for="n in Math.max(0, 5 - displayItems.length)" :key="'empty-thumb-' + n" aria-hidden="true"
-               class="thumb-empty hidden sm:grid aspect-[4/3] rounded-xl place-items-center">
-            <Icon name="image" class="w-4 h-4" />
           </div>
         </div>
       </template>
 
-      <template v-else>
-        <div class="empty-stage relative aspect-video min-h-[430px] lg:min-h-0 overflow-hidden rounded-[28px]">
-          <div class="empty-aurora empty-aurora-a"></div>
-          <div class="empty-aurora empty-aurora-b"></div>
-          <div class="empty-aurora empty-aurora-c"></div>
-          <div class="relative z-10 flex h-full flex-col items-center justify-center px-6 py-10 text-center">
-            <div class="empty-icon"><Icon name="spark" class="w-5 h-5" /></div>
-            <div class="empty-kicker">AI STUDIO</div>
-            <h2 class="empty-title mt-2 text-2xl md:text-[28px] font-extrabold tracking-tight">第一张作品，从一句描述开始</h2>
-            <p class="empty-subcopy mt-2 max-w-xl text-sm leading-6">
-              在左侧输入画面、风格、光线和构图细节；也可以先点一个灵感，改写成你的创意。
-            </p>
-            <div class="mt-7 grid w-full max-w-3xl gap-2.5 sm:grid-cols-3">
-              <button v-for="idea in promptIdeas" :key="idea" type="button" @click="usePromptIdea(idea)"
-                      class="idea-card group/idea">
-                <span class="line-clamp-2">{{ idea }}</span>
-                <Icon name="arrow" class="h-3.5 w-3.5 shrink-0 transition-transform group-hover/idea:translate-x-0.5" />
-              </button>
-            </div>
-          </div>
+      <!-- 空状态 -->
+      <div v-else class="flex-1 flex flex-col items-center justify-center text-center px-4 py-12 min-h-[380px] lg:min-h-0">
+        <div class="v3-empty-icon">
+          <Icon name="spark" class="w-7 h-7" />
         </div>
-      </template>
+        <h2 class="mt-4 text-[19px] font-extrabold tracking-tight text-[#14131a]">第一张作品，从一句描述开始</h2>
+        <p class="mt-1.5 text-[13px] text-[#918f9a] max-w-md">
+          在左侧输入画面、风格、光线和构图细节，也可以先点一个灵感
+        </p>
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-2 max-w-4xl">
+          <button v-for="idea in promptIdeas" :key="idea" type="button" @click="usePromptIdea(idea)"
+                  class="v3-btn2">
+            {{ idea }}
+          </button>
+        </div>
+      </div>
     </div>
 
-    <!-- Lightbox — shared component, consistent with 图片管理 / 日志 -->
+    <!-- Lightbox -->
     <MediaLightbox
       v-if="lightbox"
       :src="lightbox.url"
@@ -1323,7 +1267,7 @@ onUnmounted(() => {
     <!-- Toast -->
     <transition name="fade">
       <div v-if="toast"
-           class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs px-4 py-2 rounded-lg shadow-lg">
+           class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#14131a] text-white text-xs px-4 py-2 rounded-[10px] shadow-lg">
         {{ toast }}
       </div>
     </transition>
@@ -1332,507 +1276,333 @@ onUnmounted(() => {
 
 <style scoped>
 @keyframes stage-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
-@keyframes float-soft {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(12px, -14px, 0) scale(1.05); }
-}
-.stage-in { animation: stage-in 0.35s ease both; }
+.stage-in { animation: stage-in 0.28s ease both; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.15s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
-.studio-panel.card {
-  border-radius: 22px;
-  border: 1px solid rgb(255 255 255 / 0.78);
-  background:
-    radial-gradient(28rem 16rem at 100% 0%, rgb(124 58 237 / 0.075), transparent 58%),
-    linear-gradient(180deg, rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.9));
-  box-shadow:
-    0 1px 2px rgb(24 24 27 / 0.04),
-    0 24px 64px -34px rgb(76 29 149 / 0.26),
-    inset 0 1px 0 rgb(255 255 255 / 0.9);
-}
-.studio-panel::before {
-  content: "";
-  position: absolute;
-  width: 180px;
-  height: 180px;
-  right: -92px;
-  top: -92px;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgb(139 92 246 / 0.16), transparent 68%);
-  pointer-events: none;
-}
-.studio-panel > * { position: relative; z-index: 1; }
-
-.studio-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgb(24 24 27 / 0.065);
-}
-.studio-mark {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  color: #fff;
-  background: linear-gradient(145deg, #a78bfa, #7c3aed 58%, #5b21b6);
-  box-shadow: 0 8px 20px -8px rgb(124 58 237 / 0.68), inset 0 1px 0 rgb(255 255 255 / 0.28);
-}
-.balance-pill {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  color: #6d28d9;
-  background: rgb(124 58 237 / 0.075);
-  border: 1px solid rgb(124 58 237 / 0.12);
-  font-size: 11px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-}
-
-.studio-label {
-  display: block;
-  margin-bottom: 7px;
-  color: rgb(63 63 70 / 0.78);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-.studio-controls {
+/* 滚动条 */
+.studio-scroll {
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(124 58 237 / 0.18) transparent;
+  scrollbar-color: #d8d6e0 transparent;
 }
-.studio-controls::-webkit-scrollbar { width: 6px; }
-.studio-controls::-webkit-scrollbar-track { background: transparent; }
-.studio-controls::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgb(124 58 237 / 0.18);
-}
+.studio-scroll::-webkit-scrollbar { width: 5px; }
+.studio-scroll::-webkit-scrollbar-track { background: transparent; }
+.studio-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #d8d6e0; }
 
-.studio-segment {
-  background: linear-gradient(180deg, #ececf1, #e7e7ee) !important;
-  border: 1px solid rgb(24 24 27 / 0.065);
-  box-shadow: inset 0 1px 3px rgb(24 24 27 / 0.07);
+/* 分段切换 */
+.v3-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #f3f3f5;
 }
-.segment-btn:not(.mode-on):hover { background: rgb(255 255 255 / 0.54); }
-.studio-segment .mode-on {
-  background: linear-gradient(140deg, #8b5cf6, #6d28d9) !important;
-  color: #fff !important;
-  box-shadow:
-    0 8px 18px -8px rgb(124 58 237 / 0.65),
-    inset 0 1px 0 rgb(255 255 255 / 0.22) !important;
-}
-
-.prompt-shell {
-  border-radius: 15px;
-  padding: 1px;
-  background: linear-gradient(145deg, rgb(124 58 237 / 0.18), rgb(24 24 27 / 0.08) 42%, rgb(56 189 248 / 0.13));
-  transition: box-shadow 0.16s ease, background 0.16s ease;
-}
-.prompt-shell:focus-within {
-  background: linear-gradient(145deg, rgb(124 58 237 / 0.48), rgb(124 58 237 / 0.18) 48%, rgb(56 189 248 / 0.28));
-  box-shadow: 0 0 0 4px rgb(124 58 237 / 0.09);
-}
-.prompt-input {
-  min-height: 76px;
-  border: 0 !important;
-  border-radius: 14px !important;
-  background: linear-gradient(180deg, #fff, #fcfcff) !important;
-  box-shadow: inset 0 1px 2px rgb(24 24 27 / 0.035);
-  line-height: 1.65;
-}
-.prompt-input:focus,
-.prompt-input:focus-visible { box-shadow: inset 0 1px 2px rgb(24 24 27 / 0.035) !important; }
-
-.studio-chip {
-  color: rgb(63 63 70 / 0.78);
-  background: linear-gradient(180deg, #f8f8fa, #f1f1f5);
-  border: 1px solid rgb(24 24 27 / 0.07);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.88), 0 1px 2px rgb(24 24 27 / 0.035);
-}
-.studio-chip:hover {
-  color: #3f3f46;
-  background: #fff;
-  border-color: rgb(124 58 237 / 0.24);
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 5px 12px -8px rgb(76 29 149 / 0.24);
-}
-.studio-chip:active { transform: translateY(0) scale(0.98); }
-
-.dur-value {
-  display: inline-flex;
-  align-items: baseline;
-  padding: 2px 10px;
-  border-radius: 999px;
+.v3-seg-btn {
+  height: 34px;
+  border-radius: 8.5px;
   font-size: 13px;
-  font-weight: 800;
-  color: var(--accent-fg);
-  background: var(--accent-soft);
-  border: 1px solid rgb(124 58 237 / 0.16);
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #57555f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: color .14s, background .14s, box-shadow .14s;
 }
+.v3-seg-btn:hover { color: #14131a; }
+.v3-seg-btn.on {
+  background: #fff;
+  color: #14131a;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(20, 19, 26, 0.06);
+}
+
+.v3-seg-sm {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: #f3f3f5;
+}
+.v3-seg-sm-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #57555f;
+  transition: color .14s, background .14s;
+}
+.v3-seg-sm-btn.on {
+  background: #fff;
+  color: #14131a;
+  box-shadow: 0 1px 2px rgba(20, 19, 26, 0.06);
+}
+
+/* 标签 & 输入框 */
+.v3-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #57555f;
+}
+.v3-in {
+  width: 100%;
+  border: 1px solid #e9e8ee;
+  border-radius: 10px;
+  background: #fff;
+  color: #14131a;
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 9px 11px;
+  outline: none;
+  transition: border-color .14s, box-shadow .14s;
+}
+.v3-in::placeholder { color: #918f9a; }
+.v3-in:focus {
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+}
+
+/* 参考图上传块 */
+.v3-drop {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1.5px dashed #d8d6e0;
+  background: #fff;
+  color: #918f9a;
+  display: grid;
+  place-items: center;
+  transition: border-color .14s, color .14s, background .14s;
+}
+.v3-drop:hover {
+  border-color: #7c3aed;
+  color: #7c3aed;
+  background: #faf8ff;
+}
+
+/* 参数 chip */
+.v3-opt {
+  min-width: 40px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: #f3f3f5;
+  color: #57555f;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background .14s, color .14s, box-shadow .14s;
+}
+.v3-opt-num { min-width: 28px; padding: 0 8px; }
+.v3-opt:hover { background: #ecebf0; color: #14131a; }
+.v3-opt.on {
+  background: rgba(124, 58, 237, 0.09);
+  color: #6d28d9;
+  box-shadow: inset 0 0 0 1.5px #7c3aed;
+}
+.ratio-glyph {
+  flex: none;
+  display: inline-block;
+  border: 1.5px solid currentColor;
+  border-radius: 2.5px;
+  opacity: 0.6;
+}
+.v3-opt.on .ratio-glyph { opacity: 0.95; }
+
+/* 连续时长滑杆 */
 .dur-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #8b5cf6, #7c3aed) 0 / var(--pct, 0%) 100% no-repeat, #e9e9ee;
-  box-shadow: inset 0 1px 2px rgb(24 24 27 / 0.08);
+  background: linear-gradient(90deg, #8b5cf6, #7c3aed) 0 / var(--pct, 0%) 100% no-repeat, #e9e8ee;
   cursor: pointer;
   display: block;
 }
 .dur-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 999px;
   background: #7c3aed;
   border: 3px solid #fff;
-  box-shadow: 0 2px 8px rgb(124 58 237 / 0.45), 0 0 0 1px rgb(124 58 237 / 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.42), 0 0 0 1px rgba(124, 58, 237, 0.25);
 }
 .dur-slider::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 999px;
   background: #7c3aed;
   border: 3px solid #fff;
-  box-shadow: 0 2px 8px rgb(124 58 237 / 0.45), 0 0 0 1px rgb(124 58 237 / 0.25);
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.42), 0 0 0 1px rgba(124, 58, 237, 0.25);
 }
-.dur-slider:hover::-webkit-slider-thumb { transform: scale(1.08); }
-.dur-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
-.chip-on {
-  border-color: transparent !important;
-  box-shadow: 0 6px 16px -6px rgb(124 58 237 / 0.58), inset 0 1px 0 rgb(255 255 255 / 0.2) !important;
-}
-.ratio-glyph {
-  flex: none;
-  display: inline-block;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  opacity: 0.62;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
-}
-.chip-on .ratio-glyph { opacity: 0.95; }
 
-.upload-tile { border-radius: 14px; }
-.upload-tile:hover { transform: translateY(-1px); box-shadow: 0 8px 18px -12px rgb(124 58 237 / 0.42); }
-
-.generate-btn {
+/* 开关 */
+.v3-switch {
   position: relative;
-  min-height: 48px;
-  overflow: hidden;
-  border-radius: 15px;
-  letter-spacing: 0.01em;
-}
-.generate-btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 15%, rgb(255 255 255 / 0.24) 46%, transparent 72%);
-  transform: translateX(-115%);
-  transition: transform 0.7s ease;
-  pointer-events: none;
-}
-.generate-btn:hover:not(:disabled)::before { transform: translateX(115%); }
-.generate-btn > * { position: relative; z-index: 1; }
-.generate-cost {
-  margin-left: 2px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  color: rgb(255 255 255 / 0.88);
-  background: rgb(255 255 255 / 0.15);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
-}
-.generate-btn:disabled .generate-cost {
-  color: rgb(63 63 70 / 0.56);
-  background: rgb(24 24 27 / 0.055);
-  box-shadow: none;
-}
-.generate-btn:disabled .text-rose-200 { color: rgb(225 29 72 / 0.72) !important; }
-
-.stage-frame {
-  isolation: isolate;
-  border: 1px solid rgb(24 24 27 / 0.09);
-  box-shadow:
-    0 30px 80px -38px rgb(76 29 149 / 0.42),
-    0 12px 34px -22px rgb(24 24 27 / 0.28);
-}
-.stage-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  border-radius: inherit;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    inset 0 1px 0 rgb(255 255 255 / 0.14);
-  pointer-events: none;
-}
-.thumb-card {
-  border: 1px solid rgb(24 24 27 / 0.07);
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.05), inset 0 0 0 1px rgb(255 255 255 / 0.18);
-}
-.thumb-on {
-  box-shadow:
-    0 0 0 2px #7c3aed,
-    0 10px 24px -12px rgb(124 58 237 / 0.55),
-    inset 0 0 0 1px rgb(255 255 255 / 0.2) !important;
-}
-.thumb-empty {
-  border: 1px dashed rgb(124 58 237 / 0.16);
-  color: rgb(124 58 237 / 0.24);
-  background:
-    radial-gradient(circle at center, rgb(124 58 237 / 0.055), transparent 62%),
-    rgb(255 255 255 / 0.52);
-}
-.thumb-action {
-  color: #fff;
-  cursor: pointer;
-  background: rgb(0 0 0 / 0.42);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
-  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-}
-.thumb-action:hover {
-  transform: scale(1.12);
-  background: rgb(124 58 237 / 0.94);
-  box-shadow:
-    inset 0 0 0 1px rgb(221 214 254 / 0.72),
-    0 5px 16px rgb(124 58 237 / 0.38);
-}
-.thumb-action:active { transform: scale(0.95); }
-.thumb-action:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 1px; }
-.thumb-action-danger:hover {
-  background: rgb(225 29 72 / 0.94);
-  box-shadow:
-    inset 0 0 0 1px rgb(254 205 211 / 0.72),
-    0 5px 16px rgb(225 29 72 / 0.36);
-}
-
-.empty-stage {
-  isolation: isolate;
-  border: 1px solid rgb(24 24 27 / 0.08);
-  background:
-    radial-gradient(circle at 24% 16%, rgb(124 58 237 / 0.42), transparent 34%),
-    radial-gradient(circle at 78% 76%, rgb(56 189 248 / 0.24), transparent 35%),
-    linear-gradient(135deg, #0d0a18, #18112e 52%, #080711);
-  box-shadow:
-    0 30px 80px -38px rgb(76 29 149 / 0.46),
-    0 12px 34px -22px rgb(24 24 27 / 0.28);
-}
-.empty-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  opacity: 0.16;
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.11) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.11) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(circle at center, black, transparent 78%);
-  pointer-events: none;
-}
-.empty-stage::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: radial-gradient(ellipse at center, transparent 34%, rgb(0 0 0 / 0.28));
-  pointer-events: none;
-}
-.empty-aurora {
-  position: absolute;
-  z-index: 1;
-  width: 230px;
-  height: 230px;
-  border-radius: 999px;
-  filter: blur(30px);
-  opacity: 0.46;
-  animation: float-soft 8s ease-in-out infinite;
-  pointer-events: none;
-}
-.empty-aurora-a { left: -58px; top: -44px; background: #7c3aed; }
-.empty-aurora-b { right: -66px; bottom: -58px; background: #0ea5e9; animation-delay: -2.5s; }
-.empty-aurora-c { right: 18%; top: 8%; width: 150px; height: 150px; background: #f472b6; opacity: 0.28; animation-delay: -5s; }
-.empty-icon {
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  color: #fff;
-  background: linear-gradient(145deg, #a78bfa, #7c3aed 58%, #5b21b6);
-  box-shadow: 0 0 0 8px rgb(124 58 237 / 0.1), 0 18px 38px -14px rgb(124 58 237 / 0.78);
-}
-.empty-kicker {
-  margin-top: 16px;
-  color: #c4b5fd !important;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.32em;
-}
-.empty-title { color: #fff !important; }
-.empty-subcopy { color: rgb(255 255 255 / 0.62) !important; }
-.idea-card {
-  min-height: 78px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 13px 14px;
-  border-radius: 16px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  color: rgb(255 255 255 / 0.78);
-  background: rgb(255 255 255 / 0.075);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  font-size: 12px;
-  line-height: 1.55;
-  text-align: left;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #dddce3;
+  transition: background .15s;
 }
-.idea-card:hover {
-  transform: translateY(-2px);
+.v3-switch.on { background: #7c3aed; }
+.v3-switch-knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 19, 26, 0.16);
+  transform: translateX(2px);
+  transition: transform .15s;
+}
+.v3-switch.on .v3-switch-knob { transform: translateX(18px); }
+
+/* 底部 CTA */
+.v3-cta {
+  width: 100%;
+  height: 46px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
   color: #fff;
-  border-color: rgb(167 139 250 / 0.48);
-  background: rgb(255 255 255 / 0.12);
-}
-
-@media (max-width: 640px) {
-  .empty-stage { aspect-ratio: auto; min-height: 460px; }
-  .empty-icon { width: 46px; height: 46px; border-radius: 16px; }
-  .idea-card { min-height: 66px; }
-}
-
-/* Card captions sit on a dark gradient — keep them white even in light theme.
-   The global `.theme-text` remap would otherwise darken them (it turns
-   over-image whites dark for the marketing pages), making them unreadable here. */
-.pg-cap { color: #fff !important; }
-.pg-cap.cursor-pointer:hover { color: rgb(255 255 255 / 0.75) !important; }
-.pg-cap-sub { color: rgb(255 255 255 / 0.62) !important; }
-
-/* v3 控制台与画廊舞台精修 */
-.studio-panel.card {
-  border-radius: 20px;
-  background: #fff;
-  border-color: rgb(24 24 27 / 0.08);
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 24px 48px -32px rgb(76 29 149 / 0.22);
-}
-.studio-panel.card::before { display: none; }
-.studio-panel.card::after {
-  content: "";
-  position: absolute;
-  top: 0; left: 24px; right: 24px;
-  height: 3px;
-  border-radius: 0 0 4px 4px;
-  background: linear-gradient(90deg, #8b5cf6, #7c3aed, #6d28d9);
-}
-.studio-head { padding-bottom: 14px; border-bottom-color: rgb(24 24 27 / 0.07); }
-.studio-mark { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
-.studio-label { color: #52525b; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; margin-bottom: 8px; }
-
-.studio-chip {
-  border-radius: 10px !important;
-  color: #52525b;
-  background: #f6f6f8;
-  border: 1px solid rgb(24 24 27 / 0.065);
-  box-shadow: none;
-}
-.studio-chip:hover {
-  color: #18181b;
-  background: #fff;
-  border-color: rgb(124 58 237 / 0.36);
-  transform: none;
-  box-shadow: 0 0 0 3px rgb(124 58 237 / 0.06);
-}
-.chip-on {
-  box-shadow: 0 6px 16px -6px rgb(124 58 237 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.22) !important;
-}
-.prompt-shell { background: rgb(124 58 237 / 0.16); border-radius: 15px; }
-.prompt-shell:focus-within {
-  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
-  box-shadow: 0 0 0 4px rgb(124 58 237 / 0.1);
-}
-.prompt-input { background: #fcfcfd !important; }
-
-.generate-btn {
-  min-height: 52px !important;
-  border-radius: 14px !important;
-  font-size: 15px;
-  letter-spacing: 0.02em;
-  box-shadow: 0 16px 30px -12px rgb(124 58 237 / 0.65), 0 4px 10px -4px rgb(124 58 237 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.26);
-}
-.generate-cost {
-  background: rgb(255 255 255 / 0.19);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  font-size: 14.5px;
   font-weight: 700;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-shadow: 0 8px 16px -10px rgba(124, 58, 237, 0.8);
+  transition: filter .15s, opacity .15s, transform .12s;
+}
+.v3-cta:hover:not(:disabled) { filter: brightness(1.06); }
+.v3-cta:active:not(:disabled) { transform: scale(0.99); }
+.v3-cta:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
-.stage-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-  padding: 0 2px;
-}
-.stage-bar-title { font-size: 14px; font-weight: 800; color: var(--fg); letter-spacing: -0.01em; }
-.stage-bar-dot { width: 8px; height: 8px; border-radius: 50%; background: #7c3aed; box-shadow: 0 0 0 3px rgb(124 58 237 / 0.14); margin-right: -3px; }
-.stage-count {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--fg-3);
-  background: #fff;
-  border: 1px solid rgb(24 24 27 / 0.08);
-  border-radius: 999px;
-  padding: 2px 8px;
-}
-.stage-act {
+/* 右侧舞台按钮 & 箭头 */
+.v3-btn2 {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 31px;
+  height: 32px;
   padding: 0 11px;
   border-radius: 9px;
   background: #fff;
-  border: 1px solid rgb(24 24 27 / 0.09);
-  color: var(--fg-2);
-  font-size: 12px;
+  border: 1px solid #e9e8ee;
+  color: #14131a;
+  font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04);
-  transition: color .15s ease, border-color .15s ease, background .15s ease;
+  transition: border-color .14s, color .14s, background .14s;
 }
-.stage-act:hover { color: #6d28d9; border-color: rgb(124 58 237 / 0.35); background: #faf8ff; }
-.stage-act--danger:hover { color: #dc2626; border-color: rgb(225 29 72 / 0.35); background: #fff1f2; }
-@media (hover: none) {
-  .thumb-card .opacity-0 { opacity: 1 !important; }
+.v3-btn2:hover {
+  border-color: #7c3aed;
+  color: #6d28d9;
+  background: #faf8ff;
+}
+.v3-btn2-danger:hover {
+  border-color: #e11d48;
+  color: #e11d48;
+  background: #fff1f2;
 }
 
-.stage-frame {
-  box-shadow:
-    0 0 0 5px #ffffff,
-    0 0 0 6px rgb(24 24 27 / 0.08),
-    0 32px 70px -30px rgb(76 29 149 / 0.34),
-    0 12px 28px -18px rgb(24 24 27 / 0.2);
+.v3-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid #e9e8ee;
+  color: #14131a;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgba(20, 19, 26, 0.08);
+  opacity: 0.72;
+  transition: opacity .15s, background .15s, transform .15s;
 }
-.stage-frame::before { display: none; }
+.v3-nav-arrow:hover:not(:disabled) {
+  opacity: 1;
+  background: #fff;
+  color: #6d28d9;
+}
+.v3-nav-arrow:disabled { opacity: 0; pointer-events: none; }
 
+/* 缩略图条 */
+.v3-thumb {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #eeeef2;
+  border: 1px solid #e9e8ee;
+  position: relative;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity .15s, box-shadow .15s;
+}
+@media (min-width: 1024px) {
+  .v3-thumb { width: 72px; height: 72px; }
+}
+.v3-thumb:hover { opacity: 1; }
+.v3-thumb.on {
+  opacity: 1;
+  border-color: transparent;
+  box-shadow: 0 0 0 2.5px #7c3aed;
+}
+
+.v3-thumb-acts {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px 3px 4px;
+  background: linear-gradient(to top, rgba(20, 19, 26, 0.65), transparent);
+  opacity: 0;
+  transition: opacity .14s;
+}
+.v3-thumb:hover .v3-thumb-acts { opacity: 1; }
+.v3-thumb-act {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #14131a;
+  display: grid;
+  place-items: center;
+}
+.v3-thumb-act:hover { background: #7c3aed; color: #fff; }
+.v3-thumb-act-danger:hover { background: #e11d48; color: #fff; }
+
+/* 空状态图标 */
+.v3-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  box-shadow: 0 16px 32px -14px rgba(124, 58, 237, 0.55);
+}
 </style>
