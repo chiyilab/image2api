@@ -8,7 +8,7 @@
       <div class="hero-inner">
         <router-link to="/user" class="status-pill">
           <i class="status-dot"></i>
-          <span>{{ onlineModels.length }} 个模型在线 · {{ hasVideo ? '图像与视频' : '图像' }}一站创作</span>
+          <span>{{ modelsLoaded ? `${onlineModels.length} 个模型在线` : '多模型在线' }} · {{ hasVideo ? '图像与视频' : '图像' }}一站创作</span>
           <Icon name="arrow" :size="12" />
         </router-link>
 
@@ -157,7 +157,7 @@
         </div>
 
         <div class="stage-stats">
-          <div class="hstat"><strong>{{ onlineModels.length }}</strong><span>在线模型</span></div>
+          <div class="hstat"><strong>{{ modelsLoaded ? onlineModels.length : '—' }}</strong><span>在线模型</span></div>
           <div class="hstat"><strong>{{ imageQualities.length || 3 }}</strong><span>图像档位</span></div>
           <div class="hstat"><strong>{{ maxRefImages || 6 }}</strong><span>参考素材上限</span></div>
           <div class="hstat"><strong>/v1</strong><span>开放 API</span></div>
@@ -191,7 +191,7 @@
                 <p>{{ imageModels.length || 3 }} 个图像模型 · 多档位与画幅自由组合</p>
               </div>
             </div>
-            <router-link to="/user" class="bgo" aria-label="去画图像"><Icon name="arrow" :size="15" /></router-link>
+            <router-link :to="{ path: '/user', query: { ratio: previewRatio, resolution: previewQuality } }" class="bgo" aria-label="去画图像"><Icon name="arrow" :size="15" /></router-link>
           </div>
           <div class="widget w-ratio">
             <div class="ratio-shapes">
@@ -235,14 +235,16 @@
             <div class="time-row">
               <span class="t-play"><Icon name="play" :size="12" /></span>
               <div class="t-track">
-                <div class="t-fill"></div>
-                <i class="t-head"></i>
+                <div class="t-fill" :style="{ width: ((previewSecs - 5) / 10) * 100 + '%' }"></div>
+                <i class="t-head" :style="{ left: ((previewSecs - 5) / 10) * 100 + '%' }"></i>
               </div>
-              <span class="t-val">10s</span>
+              <span class="t-val">{{ previewSecs }}s</span>
             </div>
             <div class="t-meta">
-              <span class="t-range">区间 10s – 15s · 自由拉杆</span>
-              <div class="t-chips"><span>5s</span><span class="on">10s</span><span>15s</span></div>
+              <span class="t-range">区间 5s – 15s · 自由拉杆</span>
+              <div class="t-chips">
+                <button v-for="s in [5, 10, 15]" :key="s" type="button" :class="{ on: previewSecs === s }" @click="previewSecs = s">{{ s }}s</button>
+              </div>
             </div>
           </div>
           <div v-else class="widget w-flow">
@@ -333,7 +335,7 @@
             </figcaption>
           </div>
         </figure>
-        <router-link to="/user" class="work-cta">
+        <router-link to="/user" class="work-cta" :class="workCtaClass">
           <span class="work-cta-ic"><Icon name="spark" :size="22" /></span>
           <span class="work-cta-txt">
             <strong>创作你的第一张</strong>
@@ -365,7 +367,7 @@
               <Logo v-else :size="30" />
               <span class="f-word brand-word">{{ site.title }}</span>
             </div>
-            <p class="f-desc">按需计费的 AI 视觉创作平台——{{ onlineModels.length }} 个模型在线，按真实模型档位计费，只为实际生成的内容付费。</p>
+            <p class="f-desc">按需计费的 AI 视觉创作平台——{{ modelsLoaded ? `${onlineModels.length} 个模型在线，` : '' }}按真实模型档位计费，只为实际生成的内容付费。</p>
             <div class="f-social">
               <a v-if="site.contact?.qq_link" :href="site.contact.qq_link" target="_blank" rel="noopener" class="fs-item" title="客服 QQ"><Icon name="chat" :size="15" /></a>
               <button v-if="site.contact?.qq_group" type="button" class="fs-item" title="点击复制 QQ 群号" @click="copyQqGroup"><Icon name="team" :size="15" /></button>
@@ -416,6 +418,7 @@ const prompt = ref('')
 const inputRef = ref(null)
 const boxFocused = ref(false)
 const onlineModels = ref([])
+const modelsLoaded = ref(false)
 
 const hasVideo = computed(() => onlineModels.value.some(m => m.type === 'video'))
 const imageModels = computed(() => onlineModels.value.filter(m => m.type === 'image'))
@@ -473,9 +476,10 @@ function setHeroMode(m) {
   syncModelDefaults()
 }
 
-// Interactive preview state in Bento card 1
+// Interactive preview state in Bento card 1 & 2
 const previewRatio = ref('1:1')
 const previewQuality = ref('2K')
+const previewSecs = ref(10)
 watch(imageQualities, (qs) => {
   if (qs.length && !qs.includes(previewQuality.value)) {
     previewQuality.value = qs[1] || qs[0]
@@ -488,6 +492,15 @@ const carouselLoading = ref(true)
 const PH_SLOTS = Array.from({ length: 5 }, (_, i) => ({ id: 'ph-' + (i + 1), ph: true }))
 const heroSlots = computed(() => (carouselLoading.value && !carouselItems.value.length) ? PH_SLOTS : carouselItems.value.slice(0, 5))
 const inspireItems = ref([])
+const workCtaClass = computed(() => {
+  const n = inspireItems.value.length
+  if (n < 5) return 'work-cta--span2'
+  const rem = (n - 5) % 4
+  if (rem === 0) return 'work-cta--span4'
+  if (rem === 1) return 'work-cta--span3'
+  if (rem === 2) return 'work-cta--span2'
+  return 'work-cta--span1'
+})
 
 const FALLBACK_HERO = [
   { id: 'fb-h1', title: '熔金落日', prompt: '熔金色落日余晖，湖面微光', image: '/showcase/hero-3.svg' },
@@ -532,6 +545,8 @@ onMounted(async () => {
     carouselItems.value = FALLBACK_HERO
     inspireItems.value = FALLBACK_WORKS
     carouselLoading.value = false
+  } finally {
+    modelsLoaded.value = true
   }
   await nextTick()
   if (typeof IntersectionObserver === 'undefined') {
@@ -629,7 +644,7 @@ async function copyQqGroup() {
 /* ================= HERO ================= */
 .hero {
   position: relative;
-  padding: 68px 24px 32px;
+  padding: 48px 24px 24px;
 }
 .hero-bg {
   position: absolute;
@@ -700,7 +715,7 @@ async function copyQqGroup() {
 /* ================= v3 PromptBox ================= */
 .composer-wrap {
   width: min(760px, 100%);
-  margin: 26px auto 0;
+  margin: 22px auto 0;
 }
 .prompt-box {
   background: var(--v3-card);
@@ -899,7 +914,7 @@ async function copyQqGroup() {
   position: relative;
   z-index: 1;
   width: min(1200px, calc(100% - 48px));
-  margin: 38px auto 0;
+  margin: 30px auto 0;
 }
 .hero-stage {
   display: grid;
@@ -918,8 +933,8 @@ async function copyQqGroup() {
   outline: none;
   transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease;
 }
-.stage-card.offset { height: 248px; margin-top: 34px; }
-.stage-card.tall { height: 282px; margin-top: 0; }
+.stage-card.offset { height: 228px; margin-top: 26px; }
+.stage-card.tall { height: 260px; margin-top: 0; }
 .stage-card:hover,
 .stage-card:focus-visible {
   transform: translateY(-6px);
@@ -972,8 +987,8 @@ async function copyQqGroup() {
 
 /* 细线指标带 */
 .stage-stats {
-  margin-top: 38px;
-  padding: 18px 8px;
+  margin-top: 28px;
+  padding: 15px 8px;
   border-radius: 16px;
   background: var(--v3-card);
   border: 1px solid var(--v3-line);
@@ -1162,12 +1177,13 @@ async function copyQqGroup() {
   display: grid; place-items: center; flex-shrink: 0;
 }
 .t-track { position: relative; flex: 1; height: 6px; border-radius: 999px; background: #e6e3ef; }
-.t-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 42%; border-radius: 999px; background: var(--v3-p); }
+.t-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; border-radius: 999px; background: var(--v3-p); transition: width 0.2s ease; }
 .t-head {
-  position: absolute; left: 42%; top: 50%; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 18px; height: 18px; border-radius: 50%;
   background: #fff; border: 4px solid var(--v3-p);
   box-shadow: 0 2px 8px rgba(124, 58, 237, 0.4);
+  transition: left 0.2s ease;
 }
 .t-val {
   font-size: 12px; font-weight: 800; color: var(--v3-pd);
@@ -1176,11 +1192,13 @@ async function copyQqGroup() {
 .t-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .t-range { font-size: 11.5px; font-weight: 600; color: var(--v3-fg3); }
 .t-chips { display: flex; gap: 6px; }
-.t-chips span {
+.t-chips button {
   font-size: 11px; font-weight: 700; color: var(--v3-fg2);
   background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 7px; padding: 3px 10px;
+  cursor: pointer; transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
 }
-.t-chips span.on { color: var(--v3-pd); background: var(--v3-tint); border-color: rgba(124, 58, 237, 0.35); }
+.t-chips button:hover { color: var(--v3-fg); border-color: rgba(124, 58, 237, 0.3); }
+.t-chips button.on { color: var(--v3-pd); background: var(--v3-tint); border-color: rgba(124, 58, 237, 0.35); }
 
 .w-flow { justify-content: center; gap: 22px; }
 .wf-stack { position: relative; width: 84px; height: 76px; flex-shrink: 0; }
@@ -1256,6 +1274,7 @@ async function copyQqGroup() {
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 204px;
   grid-auto-flow: dense;
   gap: 16px;
 }
@@ -1280,13 +1299,15 @@ async function copyQqGroup() {
 }
 .work-img {
   position: relative;
-  aspect-ratio: 3 / 2;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   border-radius: 11px;
   overflow: hidden;
   background: var(--v3-soft);
 }
-.work-card--hero .work-img { flex: 1; aspect-ratio: auto; min-height: 296px; }
-.work-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s ease; }
+.work-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s ease; }
 .work-card:hover .work-img img { transform: scale(1.04); }
 .work-idx {
   position: absolute; top: 10px; left: 10px; padding: 3px 8px; border-radius: 7px;
@@ -1316,6 +1337,11 @@ async function copyQqGroup() {
   border: 1.5px dashed rgba(124, 58, 237, 0.35);
   transition: border-color 0.16s ease, border-style 0.16s ease;
 }
+.work-cta--span4 { grid-column: span 4; }
+.work-cta--span3 { grid-column: span 3; }
+.work-cta--span2 { grid-column: span 2; }
+.work-cta--span1 { grid-column: span 1; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 18px; }
+.work-cta--span1 .work-cta-arrow { align-self: flex-end; }
 .work-cta:hover { border-color: var(--v3-p); border-style: solid; }
 .work-cta-ic {
   width: 46px; height: 46px; border-radius: 13px;
@@ -1402,10 +1428,17 @@ async function copyQqGroup() {
   .stage-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; }
   .hstat:nth-child(3) { border-right: 0; }
   .bento { grid-template-columns: 1fr; }
-  .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+  .work-img { height: auto; flex: none; aspect-ratio: 3 / 2; }
   .work-card--hero { grid-column: span 2; grid-row: auto; }
   .work-card--hero .work-img { aspect-ratio: 16 / 9; flex: none; min-height: 0; }
-  .work-cta { grid-column: span 2; }
+  .work-cta,
+  .work-cta--span1, .work-cta--span2, .work-cta--span3, .work-cta--span4 {
+    grid-column: span 2;
+    flex-direction: row;
+    align-items: center;
+  }
+  .work-cta--span1 .work-cta-arrow { align-self: auto; }
   .f-grid { grid-template-columns: 1fr 1fr; }
   .f-brand { grid-column: 1 / -1; }
 }
@@ -1436,7 +1469,9 @@ async function copyQqGroup() {
   .qual-pills button { min-width: 48px; height: 28px; }
   .wf-line { width: 24px; }
   .work-grid { grid-template-columns: 1fr; }
-  .work-card--hero, .work-cta { grid-column: auto; }
+  .work-img, .work-card--hero .work-img { aspect-ratio: 4 / 3; }
+  .work-card--hero,
+  .work-cta, .work-cta--span1, .work-cta--span2, .work-cta--span3, .work-cta--span4 { grid-column: auto; }
   .work-use { opacity: 1; transform: none; }
   .cta { margin-top: 56px; margin-bottom: 48px; padding: 48px 20px; border-radius: 20px; }
   .f-grid { grid-template-columns: 1fr 1fr; gap: 26px; }
