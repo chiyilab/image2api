@@ -10,7 +10,20 @@ import { announcement, openAnnouncement } from '../announcement'
 
 const route = useRoute()
 
-// v3 窄图标侧栏：已登录时将画图/画布/图片以及日志/邀请/订单/设置全部收入侧边栏，现有路由完全不变
+// v3 76px 窄图标侧栏：仅保留主入口（首页/画图/画布/图片/文档/关于），
+// 日志/邀请/订单/设置/后台收在左下角头像悬浮菜单；移动端抽屉保留完整导航。
+const railNav = computed(() => {
+  const items = [{ to: '/', label: '首页', icon: 'home', exact: true }]
+  if (isAuthed()) {
+    items.push({ to: '/user', label: '画图', icon: 'image' })
+    items.push({ to: '/canvas', label: '画布', icon: 'layers' })
+    items.push({ to: '/logs', label: '图片', icon: 'files' })
+  }
+  items.push({ to: '/docs', label: '文档', icon: 'book' })
+  items.push({ to: '/about', label: '关于', icon: 'info' })
+  return items
+})
+
 const nav = computed(() => {
   const items = [{ to: '/', label: '首页', icon: 'home', exact: true }]
   if (isAuthed()) {
@@ -78,7 +91,7 @@ async function onLogout() {
 
       <nav class="rail-nav">
         <router-link
-          v-for="n in nav"
+          v-for="n in railNav"
           :key="n.to"
           :to="n.to"
           :exact-active-class="n.exact ? 'on' : ''"
@@ -88,16 +101,6 @@ async function onLogout() {
         >
           <Icon :name="n.icon" :size="18" />
           <span>{{ n.label }}</span>
-        </router-link>
-
-        <router-link
-          v-if="isAdmin()"
-          to="/admin/overview"
-          class="rail-item rail-item--admin"
-          title="管理后台"
-        >
-          <Icon name="shield" :size="18" />
-          <span>后台</span>
         </router-link>
       </nav>
 
